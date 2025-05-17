@@ -1,0 +1,2 @@
+vllm_pkg: vllm-openai-v0.8.5.tar.zst
+vllm_image: vllm/vllm-openai:v0.8.5

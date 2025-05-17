@@ -15,7 +15,7 @@
     connection: local
     run_once: true
   
-  - name: Append comment and localhost to /etc/hosts
+  - name: Append localhost to /etc/hosts
     lineinfile:
       path: /etc/hosts
       state: present
@@ -23,7 +23,6 @@
       line: "{{item}}"
     become: true
     with_items:
-    - '# The host info added by AutoDeploy'
     - '127.0.0.1 localhost'
 
   - name: Append node host info

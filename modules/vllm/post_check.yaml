@@ -1,0 +1,22 @@
+- name: Post Check vllm image
+  hosts: gpu
+  tags: install
+  environment:
+    PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:/sbin:{{ansible_env.PATH}}'
+  vars_files:
+  - vars.yaml
+  tasks:
+  - name: List vllm image
+    shell: |
+      docker images | grep vllm
+    register: vllm_image_list
+
+  - fail:
+      msg: "vllm image is not loaded"
+    when: "'vllm-openai' not in vllm_image_list.stdout"
+
+ - name: Show vllm image
+    debug:
+      msg: "{{item}}"
+    with_items:
+    - "{{vllm_image_list.stdout_lines}}"

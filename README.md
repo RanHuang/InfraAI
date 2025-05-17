@@ -63,3 +63,4 @@ ansible --version
 | Python | Python解释器 | 3.11.11 | https://github.com/niess/python-appimage |
 | Registry | Docker私有仓库 | 3.0.0 | https://github.com/distribution/distribution |
 | Docker | Docker容器引擎 | 25.0.5| [Install Docker Engine from binaries](https://docs.docker.com/engine/install/binaries/#install-daemon-and-client-binaries-on-linux) |
+| VLLM | vllm镜像 | v0.8.5 | https://github.com/vllm-project/vllm |
