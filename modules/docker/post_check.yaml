@@ -1,0 +1,34 @@
+- name: Post check After Install Docker-CE
+  hosts: docker
+  tasks:
+  - name: Collect facts
+    setup:
+  - name: Check docker daemon process
+    command: docker info
+    register: docker_info
+  - debug:
+      msg: "{{docker_info.stdout_lines}}"
+  - name: Check docker version
+    command: docker version
+    register: docker_version
+  - debug:
+      msg: "{{docker_version.stdout_lines}}"
+
+  - name: Check docker client version
+    shell: |
+      docker version | grep -A 5 Client | grep 'Version' | awk '{print $2}' | awk -F '.' '{print $1$2}'
+    register: docker_client_version
+
+  - name: Check docker server version
+    shell: |
+      docker version | grep -A 5 Server | grep 'Version' | awk '{print $2}' | awk -F '.' '{print $1$2}'
+    register: docker_server_version
+  - debug:
+      msg: "{{docker_server_version.stdout}}"
+
+  - name: Delete docker deploy directory
+    file:
+      path: '{{item}}'
+      state: absent
+    with_items:
+    - '{{docker_deploy_dir}}'

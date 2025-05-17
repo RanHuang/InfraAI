@@ -1,0 +1,41 @@
+- name: Install nvidia CUDA
+  hosts: gpu
+  tags: install
+  vars_files:
+  - vars.yaml
+  environment:
+    PATH: /usr/local/cuda/bin:{{ansible_env.PATH}}
+  tasks:
+  - name: Create deploy directory
+    file:
+      path: "{{item}}"
+      state: directory
+    with_items:
+    - '{{nvidia_deploy_dir}}'
+
+  - name: Check cuda info
+    become: true
+    shell: |
+      nvcc --version
+    register: cuda_info
+    failed_when: False
+  - name: show nvidia cuda info
+    debug:
+      msg: '{{cuda_info.stdout_lines}}'
+    when: not cuda_info.failed
+  - name: Install nvidia CUDA
+    block:
+    - name: Transport nvidia CUDA package
+      copy:
+        src: "{{llm_download_dir}}/{{item}}"
+        dest: "{{nvidia_deploy_dir}}/{{cuda_pkg}}"
+        mode: '0755'
+      with_items:
+      - "{{cuda_pkg}}"
+    - name: Install nvidia CUDA
+      shell: |
+        bash cuda_12.4.1_550.54.15_linux.run --silent --override --toolkit 
+      args:
+        chdir: '{{nvidia_deploy_dir}}'
+      become: true
+    when: cuda_info.failed or cuda_info.stdout.find("Cuda compiler driver") == -1

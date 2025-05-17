@@ -1,0 +1,64 @@
+- name: Gather facts
+  hosts: base
+  vars:
+    interpreter_python: /usr/bin/python3
+  tasks:
+  - name: delete ansible setup cache  ~/.ansible
+    shell: |
+      find -maxdepth 1 -type f -delete
+    args:
+      chdir: '{{ansible_env.HOME}}/.ansible'
+    connection: local
+    run_once: true
+
+  - name: Gather facts
+    setup:
+
+- name: Pre - change system configuration
+  import_playbook: pre/change_sys_conf.yaml
+
+- name: Pre - check ansible info
+  import_playbook: pre/check_ansible.yaml
+
+- name: Pre - check network
+  import_playbook: pre/check_network.yaml
+
+- name: Pre - show info
+  import_playbook: pre/show_info.yaml
+
+
+- name: Include a play to set system parameters
+  import_playbook: conf_etc.yaml
+
+- name: Include a play to set /etc/hosts
+  import_playbook: conf_hosts.yaml
+
+- name: Include a play to set bash profile
+  import_playbook: conf_user_bashrc.yaml
+
+
+- name: Install basic dependency packages using apt
+  import_playbook: depend/install_by_apt.yaml
+
+- name: Install basic dependency packages using dnf
+  import_playbook: depend/install_by_dnf.yaml
+
+- name: Install basic dependency packages using yum
+  import_playbook: depend/install_by_yum.yaml
+
+- name: Install basic dependency packages - ipvs
+  import_playbook: depend/install_ipvs.yaml
+
+
+- name: Do post-check
+  import_playbook: post_check.yaml
+
+
+- name: Create deploy directory
+  import_playbook: create_directory.yaml
+
+- name: Download packages
+  import_playbook: download.yaml
+
+- name: Install fzf
+  import_playbook: install_fzf.yaml

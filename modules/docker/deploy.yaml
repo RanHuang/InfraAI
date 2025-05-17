@@ -1,0 +1,14 @@
+- name: Download packages
+  import_playbook: download.yaml
+
+- name: Do pre-check
+  import_playbook: pre_check.yaml
+
+- name: Deploy Docker
+  import_playbook: install_docker.yaml
+
+- name: Deploy Docker Client Plugins
+  import_playbook: install_docker_cli_plugins.yaml
+
+- name: Do post-check
+  import_playbook: post_check.yaml

@@ -1,0 +1,78 @@
+- name: Install rpm packages using dnf
+  hosts: base
+  environment:
+    PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:{{ansible_env.PATH}}'
+  become: true
+  tasks:
+  - name: Show OS type
+    debug:
+      msg: '{{ansible_distribution}} {{ansible_distribution_version}}'
+  # 根据包管理工具判断Linux发行版类型
+  - name: Check package manager
+    shell: |
+      which dnf ||  which yum || which apt
+    register: pkg_manager
+    failed_when: false
+  - name: The OS is not in RedHat family or Version <= 7
+    meta: end_play
+    when: "'dnf' not in pkg_manager.stdout"
+
+  - name: Install system dependencies
+    yum:
+      name: '{{item}}'
+      state: present
+      use_backend: dnf
+    with_items:
+    - openssl
+    - iptables
+    - device-mapper
+
+  - name: Install system dependencies of tools(zip, bc)
+    yum:
+      name: '{{item}}'
+      state: present
+      use_backend: dnf
+    with_items:
+    - zip
+    - unzip
+    - bzip2
+    - zstd
+    - bc
+
+  - name: Install net-tools lsof
+    yum:
+      name: '{{item}}'
+      state: present
+      use_backend: dnf
+    with_items:
+    - lsof
+    - net-tools
+
+  - name: Install libaio/numactl-libs for MySQL Server
+    yum:
+      name: '{{item}}'
+      state: present
+      use_backend: dnf
+    with_items:
+    - libaio
+    - numactl-libs
+
+  - name: Install ncurses for MySQL Client
+    yum:
+      name: '{{item}}'
+      state: present
+      use_backend: dnf
+    with_items:
+    - ncurses-compat-libs
+    - ncurses-libs
+
+  - name: Install devops tools
+    yum:
+      name: '{{item}}'
+      state: present
+      use_backend: dnf
+    ignore_errors: true
+    with_items:
+    - bash-completion
+    - tree
+    - vim

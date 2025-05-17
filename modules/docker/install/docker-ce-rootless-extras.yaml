@@ -1,0 +1,12 @@
+- name: Copy static binary file to /usr/bin/ for docker-ce-rootless-extras
+  copy:
+    src: '{{docker_deploy_dir}}/{{item}}'
+    dest: /usr/bin/
+    mode: +x
+    remote_src: true
+  become: true
+  with_items:
+  - dockerd-rootless-setuptool.sh
+  - dockerd-rootless.sh
+  - rootlesskit
+  - rootlesskit-docker-proxy

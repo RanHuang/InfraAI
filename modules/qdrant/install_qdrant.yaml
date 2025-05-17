@@ -1,0 +1,78 @@
+- name: Install qdrant
+  hosts: qdrant
+  tags: install
+  vars_files:
+  - vars.yaml
+  tasks:
+  - name: Create directory for qdrant
+    file:
+      path: '{{item}}'
+      state: directory
+      mode: '0755'
+    with_items:
+    - '{{qdrant_deploy_dir}}'
+    - '{{qdrant_data_dir}}'
+    - '{{qdrant_log_dir}}'
+
+  - name: Tranport qdrant packages
+    unarchive:
+      src: '{{download_dir}}/{{item}}'
+      dest: '{{qdrant_deploy_dir}}'
+      mode: '0755'
+    with_items:
+    - '{{qdrant_pkg}}'
+
+  - name: Create soft link
+    file:
+      src: "{{qdrant_deploy_dir}}"
+      dest: "{{qdrant_home}}"
+      state: link
+  
+  - name: Transport start script
+    template:
+      src: template/{{item}}
+      dest: "{{qdrant_home}}/"
+      mode: "0754"
+    with_items:
+    - start.sh
+  
+  - name: Transport config file
+    template:
+      src: template/{{item}}
+      dest: "{{qdrant_home}}/"
+      mode: "0754"
+    with_items:
+    - config.yaml
+
+  - name: Transport systemd service
+    template:
+      src: template/{{item}}
+      dest: /lib/systemd/system/
+    become: true
+    with_items:
+    - qdrant.service
+
+  - name: Start the firt qdrant peer
+    block:
+    - name: Start the qdrant service
+      systemd:
+        name: qdrant.service
+        enabled: true
+        state: started
+        daemon-reload: true
+      become: true
+    - name: Wait for qdrant to start
+      wait_for:
+        host: '{{ inventory_hostname }}'
+        port: '{{ qdrant_http_port }}'
+        timeout: 300
+    when: inventory_hostname == groups['qdrant'][0]
+
+  - name: Start the other qdrant peers
+    systemd:
+      name: qdrant.service
+      enabled: true
+      state: started
+      daemon-reload: true
+    become: true
+    when: inventory_hostname != groups['qdrant'][0]

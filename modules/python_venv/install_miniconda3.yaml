@@ -1,0 +1,64 @@
+- name: Deploy miniconda3
+  hosts: gpu
+  tags: install
+  vars_files:
+  - vars.yaml
+  environment:
+    PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:/sbin:{{base_bin_dir}}:{{ansible_env.PATH}}'
+  tasks:
+  - name: Check whether miniconda3 has been deployed
+    stat:
+      path: "{{miniconda3_deploy_dir}}/{{install_state_file}}"
+    register: deploy_state
+  - name: miniconda3 has already been deployed!
+    meta: end_play
+    when: deploy_state.stat.exists == True
+
+  - name: Create deploy directory
+    file:
+      path: "{{miniconda3_deploy_dir}}"
+      state: directory
+
+  - name: Transport miniconda3 install package
+    copy:
+      src: "{{llm_download_dir}}/{{item}}"
+      dest: "{{base_tmp_dir}}"
+    with_items:
+    - "{{miniconda_pkg}}"
+  - name: Install Miniconda3
+    shell:
+      bash {{miniconda_pkg}} -b -u -p {{miniconda3_deploy_dir}}
+    args:
+      executable: /bin/bash
+      chdir: '{{base_tmp_dir}}'
+
+  - name: make soft link {{miniconda3_home}} to {{miniconda3_deploy_dir}}
+    file:
+      path: "{{miniconda3_home}}"
+      src: "{{miniconda3_deploy_dir}}"
+      state: link
+      force: yes
+
+  - name: conda init bash
+    shell: |
+      export PATH={{conda_bin_dir}}:$PATH
+      conda init bash
+    args:
+      executable: /bin/bash
+
+  - name: set conda mirror url
+    shell: |
+      export PATH={{conda_bin_dir}}:$PATH
+      conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge/
+
+  - name: conda install -c conda-forge conda-bash-completion
+    shell: |
+      export PATH={{conda_bin_dir}}:$PATH
+      echo 'y' | conda install -c conda-forge conda-bash-completion
+    args:
+      executable: /bin/bash
+
+  - name: Mark Miniconda3 has been deployed
+    file:
+      path: "{{miniconda3_deploy_dir}}/{{install_state_file}}"
+      state: touch

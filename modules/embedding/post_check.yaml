@@ -1,0 +1,33 @@
+- name: Post check embedding service
+  hosts: gpu
+  tags: install
+  vars_files:
+  - vars.yaml
+  environment:
+    PATH: '{{base_bin_dir}}:{{ansible_env.PATH}}'
+    KUBECONFIG: '{{ansible_env.HOME}}/.kube/config'
+  tasks:
+  - name: Show embedding service status
+    uri:
+      url: http://{{ inventory_hostname }}:{{ embedding_serve_port }}/v1/models
+      method: GET
+      return_content: yes
+    register: embedding_models_status
+    failed_when: embedding_models_status.status != 200
+  - debug:
+      msg: "{{ embedding_models_status }}"
+  
+  - name: Test embedding service
+    uri:
+      url: http://{{ inventory_hostname }}:{{ embedding_serve_port }}/v1/embeddings
+      method: POST
+      headers:
+        Content-Type: application/json
+      body_format: json
+      body:
+        model: "embed"
+        input: "You are a helpful assistant."
+    register: embedding_result
+    failed_when: result.status != 200
+  - debug:
+      msg: "{{ embedding_result }}"

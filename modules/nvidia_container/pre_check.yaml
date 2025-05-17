@@ -1,0 +1,24 @@
+- name: Pre check before install nvidia container runtime
+  hosts: base
+  tags: install
+  environment:
+    PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:/sbin::{{base_bin_dir}}:{{ansible_env.PATH}}'
+  tasks:
+  - name: Nvidia GPU not support on aarch64
+    debug: 
+      msg: 'architecture: {{ansible_architecture}}'
+    failed_when: ansible_architecture == 'aarch64'
+
+  # 检测NVIDIA GPU显卡
+  - name: Run command to check GPU
+    shell:
+      lspci | grep -i NVIDIA
+    register: gpu_check
+    ignore_errors: yes
+  - name: Display GPU information
+    debug:
+      msg: "{{ gpu_check.stdout }}"
+    when: gpu_check.rc == 0
+  - debug:
+      msg: "There is no GPU in the host."
+    failed_when: gpu_check.rc != 0

@@ -1,0 +1,6 @@
+- name: Pre-check of python3
+  hosts: python
+  tags: predo
+  tasks:
+  - name: Check python node
+    ping:

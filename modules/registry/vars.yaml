@@ -1,0 +1,13 @@
+registry_version: 3.0.0
+registry_deploy_dir: '{{base_deploy_dir}}/registry-{{registry_version}}'
+
+# x86_64
+registry_pkg_x86_64: registry_{{registry_version}}_linux_amd64.tar.gz
+htpasswd_pkg_x86_64: htpasswd-x86_64-1.0.0.tar.gz
+# aarch 64
+registry_pkg_aarch64: registry_{{registry_version}}_linux_arm64.tar.gz
+htpasswd_pkg_aarch64: htpasswd-aarch64-1.0.0.tar.gz
+
+# no arch
+registry_pkg: '{{ registry_pkg_x86_64 if ansible_architecture == "x86_64" else registry_pkg_aarch64  }}'
+htpasswd_pkg: '{{ htpasswd_pkg_x86_64 if ansible_architecture == "x86_64" else htpasswd_pkg_aarch64  }}'

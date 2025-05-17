@@ -1,0 +1,34 @@
+# ref: https://qdrant.tech/documentation/guides/distributed_deployment/
+- name: Do post-check
+  hosts: qdrant
+  vars_files:
+  - vars.yaml
+  tasks:
+  - name: Wait for qdrant http port to be ready
+    wait_for:
+      host: '{{ inventory_hostname }}'
+      port: '{{ qdrant_http_port }}'
+      timeout: 300
+
+  - name: Send HTTP GET request to check qdrant cluster status
+    uri:
+      url: "http://{{ inventory_hostname }}:{{ qdrant_http_port }}/cluster"
+      headers:
+        api-key: "{{ qdrant_api_key | default('1v00j9CCWyYG') }}"
+      method: GET
+      timeout: 10  # 请求超时时间（秒）
+      status_code: 200  # 期望返回的状态码
+      return_content: yes  # 返回响应内容
+    register: http_response
+
+  - name: Debug HTTP response content
+    debug:
+      msg:
+      - "HTTP Status Code: {{ http_response.status }}"
+      - "HTTP Response Body: {{ http_response.content }}"
+      - "Service is ready: {{ 'Yes' if http_response.status == 200 else 'No' }}"
+
+  - name: Fail the playbook if the service is not ready
+    fail:
+      msg: "Service is not ready. Received status code: {{ http_response.status }}"
+    when: http_response.status != 200

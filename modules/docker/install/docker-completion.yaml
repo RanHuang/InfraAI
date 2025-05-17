@@ -1,0 +1,11 @@
+- name: check whether bash-completion directory exists
+  stat:
+    path: /usr/share/bash-completion/completions
+  register: completion_state
+- name: copy {{docker_completion_file}} to /usr/local/share/man/man1/
+  copy:
+    src: '{{download_dir}}/{{docker_completion_file}}'
+    dest: /usr/share/bash-completion/completions/docker
+    mode: 0644
+  become: true
+  when: completion_state.stat.exists == true

@@ -1,0 +1,39 @@
+- name: check docker info
+  command: docker version
+  become: true
+  register: docker_state
+  failed_when: False
+
+# 1. 替换: /etc/docker/daemon.json
+- name: Deploy daemon.json and lib directory
+  block:
+  - name: Ensure directories for docker etc exist.
+    file:
+      path: /etc/docker
+      state: directory
+      recurse: yes
+    become: true
+  - name: Ensure directories for docker lib exist.
+    file:
+      path: "{{docker_lib_dir}}"
+      state: directory
+      recurse: yes
+  # 针对cgroup v2进行docker配置调整
+  - name: Check system cgroups version
+    shell: |
+      stat -fc %T /sys/fs/cgroup/
+    register: cgroups_version
+  - name: Transport daemon.json
+    template:
+      src: template/daemon.json
+      dest: /etc/docker/daemon.json
+    become: true
+  when: docker_state.rc != 0
+
+# 2. 创建软链: /var/lib/docker -> 
+- name: Create soft link of /var/lib/docker to {{docker_lib_dir}}
+  file:
+    src: "{{docker_lib_dir}}"
+    dest: /var/lib/docker
+    state: link
+  become: true

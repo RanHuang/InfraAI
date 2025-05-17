@@ -1,0 +1,11 @@
+# 部署组件清单，'#'注释
+base
+docker
+registry
+#python_base
+python_venv
+nvidia_cuda
+nvidia_container
+#qdrant
+#embedding
+#llm-single

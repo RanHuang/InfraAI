@@ -1,0 +1,18 @@
+- name: Download
+  import_playbook: download.yaml
+
+- name: Do pre-check
+  import_playbook: pre_check.yaml
+
+- name: Pre do - install gcc
+  import_playbook: install_gcc.yaml
+
+- name: Install nvidia gpu depend
+  import_playbook: install_nvidia_cuda.yaml
+
+# nvidia driver is included in the cuda package
+# - name: Install nvidia gpu driver
+#   import_playbook: install_nvidia_linux.yaml
+
+- name: Do post-check
+  import_playbook: post_check.yaml

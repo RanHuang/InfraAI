@@ -1,0 +1,34 @@
+- name: enable and start containerd.service
+  systemd:
+    name: containerd
+    state: started
+    enabled: true
+    force: true
+    daemon_reload: true
+  become: true
+
+- name: enable and start docker.service
+  systemd:
+    name: docker
+    state: started
+    enabled: true
+    force: true
+    daemon_reload: true
+  become: true
+
+- name: Check whether docker has been installed.
+  shell: |
+    if systemctl status docker | grep active > /dev/null;then
+      echo "success"
+    else
+      echo "failed"
+    fi
+  become: true
+  register: docker_state
+  failed_when: docker_state.stdout == "failed"
+
+- name: chmode /var/run/docker.sock as 666
+  file:
+    path: /var/run/docker.sock
+    mode: '0666'
+  become: true

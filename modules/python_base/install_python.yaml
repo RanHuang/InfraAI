@@ -1,0 +1,49 @@
+- name: Deploy python3
+  hosts: python
+  tags: install
+  vars_files:
+  - vars.yaml
+  tasks:
+  - name: Check whether Python has been deployed
+    stat:
+      path: "{{python_home}}/{{install_state_file}}"
+    register: deploy_state
+  - debug:
+      msg: "Python 3.x has already been deployed!"
+    when: deploy_state.stat.exists == True
+  - meta: end_play
+    when: deploy_state.stat.exists == True
+
+  - set_fact:
+      python_deploy_dir: "{{ base_deploy_dir }}/{{ python_pkg | replace('.tar.gz', '') }}"
+  - debug:
+      msg: "python_pkg: {{python_pkg}}   python_deploy_dir: {{python_deploy_dir}}"
+
+  - name: Transport and unarchive {{python_pkg}}
+    unarchive:
+      src: "{{download_dir}}/{{python_pkg}}"
+      dest: "{{base_deploy_dir}}"
+
+  - name: make soft link python3 to {{python_deploy_dir}}
+    file:
+      path: "{{item}}"
+      src: "{{python_deploy_dir}}"
+      state: link
+      force: yes
+      mode: '0755'
+    with_items:
+    - "{{python3_home}}"
+    - "{{python_home}}"
+
+  - name: Add python env
+    lineinfile:
+      path: "{{ansible_env.HOME}}/.bashrc"
+      line: "{{item}}"
+    with_items:
+    - "# Env of Python3"
+    - "export PATH={{python_home}}/usr/bin:$PATH"
+
+  - name: Mark Python 3.x has been deployed
+    file:
+      path: "{{python_home}}/{{install_state_file}}"
+      state: touch

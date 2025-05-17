@@ -1,0 +1,30 @@
+- name: Install fzf
+  hosts: base
+  tags: install
+  vars_files:
+  - vars.yaml
+  tasks:
+  - debug:
+      msg: "fzf pkg: {{fzf_pkg}}"
+    run_once: true
+
+  - name: Transport {{fzf_pkg}}
+    unarchive:
+      src: "{{download_dir}}/{{item}}"
+      dest: "{{base_bin_dir}}"
+    with_items:
+    - "{{fzf_pkg}}"
+
+  - name: Transport {{fzf_shell_bash_pkg}}
+    unarchive:
+      src: "{{download_dir}}/{{fzf_shell_bash_pkg}}"
+      dest: "{{ansible_env.HOME}}"
+
+  - name: Config fzf in $HOME/.bashrc
+    lineinfile:
+      path: "{{ansible_env.HOME}}/.bashrc"
+      insertafter: EOF
+      line: "{{item}}"
+    with_items:
+    - '[[ $- == *i* ]] && source "$HOME/.completion.fzf.bash" 2> /dev/null'
+    - 'source "$HOME/.key-bindings.fzf.bash"'

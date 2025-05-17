@@ -1,0 +1,37 @@
+- name: Basic Environment - Set /etc/hosts
+  hosts: base
+  tasks:
+  - name: Get host info
+    template:
+      src: template/node_host_info.txt
+      dest: files/node_host_info.txt
+    connection: local
+    run_once: true
+  - name: List Host Info
+    debug:
+      msg: "{{item}}"
+    with_lines:
+    - 'cat files/node_host_info.txt'
+    connection: local
+    run_once: true
+  
+  - name: Append comment and localhost to /etc/hosts
+    lineinfile:
+      path: /etc/hosts
+      state: present
+      insertafter: EOF
+      line: "{{item}}"
+    become: true
+    with_items:
+    - '# The host info added by AutoDeploy'
+    - '127.0.0.1 localhost'
+
+  - name: Append node host info
+    lineinfile:
+      path: /etc/hosts
+      state: present
+      insertafter: EOF
+      line: "{{item}}"
+    become: true
+    with_lines:
+    - 'cat files/node_host_info.txt | uniq'

@@ -1,0 +1,8 @@
+- name: Post check of Docker Registry
+  hosts: registry
+  tags: postdo
+  tasks:
+  - name: Check registry service
+    shell: systemctl is-active registry
+    register: registry_service
+    failed_when: registry_service.stdout != "active"

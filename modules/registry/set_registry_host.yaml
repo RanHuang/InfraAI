@@ -1,0 +1,40 @@
+- name: Add docker registry host
+  hosts: docker
+  gather_facts: false
+  tags: install
+  tasks:
+  - name: get registry ip
+    set_fact:
+      registry_ip: "{{groups['registry'][0]}}" 
+  - debug: 
+      msg: "docker registry ip: {{registry_ip}}"
+
+  - name: Delete old registry host in /etc/hosts.
+    lineinfile:
+      dest: /etc/hosts
+      regex: '.*registry.*'
+      state: absent
+    become: true
+  
+  - name: Append registry host to /etc/hosts
+    lineinfile:
+      path: /etc/hosts
+      line: "{{registry_ip}} {{registry_domain}}"
+    become: true
+
+  - name: Check docker registry by ip port
+    uri:
+      url: http://{{ registry_ip }}:{{ registry_port }}
+      timeout: 5
+    until: uri_output.status == 200
+    delay: 2
+    retries: 10
+    register: uri_output
+  - name: Check docker registry by dns.
+    uri:
+      url: http://{{ registry_url }}
+      timeout: 5
+    until: uri_output.status == 200
+    delay: 2
+    retries: 10
+    register: uri_output

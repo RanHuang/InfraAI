@@ -1,0 +1,8 @@
+- name: Download packages
+  import_playbook: download.yaml
+
+- name: Install Qdrant
+  import_playbook: install_qdrant.yaml
+
+- name: Do post-check
+  import_playbook: post_check.yaml

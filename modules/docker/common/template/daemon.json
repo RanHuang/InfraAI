@@ -1,0 +1,37 @@
+{
+{% if cgroups_version.stdout == "cgroup2fs" %}
+  "default-cgroupns-mode": "host",
+{% endif %}
+  "storage-driver": "overlay2",
+  "icc": true,
+  "iptables": true,
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "50m",
+    "max-file": "10",
+    "mode": "non-blocking"
+  },
+  "live-restore": true,
+  "insecure-registries": [
+    "{{registry_domain}}"{% if '/' not in registry_url %},
+    "{{registry_url}}"{% endif %}
+  ],
+  "registry-mirrors": [
+    "https://docker.m.daocloud.io",
+    "https://registry.aliyuncs.com",
+    "https://dockerproxy.com"
+  ],
+  "default-runtime": "runc",
+  "default-ulimits": {
+    "core": {
+      "Name": "core",
+      "Hard": 0,
+      "Soft": 0
+    },
+    "nofile": {
+      "Name": "nofile",
+      "Hard": 655350,
+      "Soft": 655350
+    }
+  }
+}

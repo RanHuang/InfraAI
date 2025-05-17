@@ -1,0 +1,115 @@
+- name: Basic Environment - set system parameters
+  hosts: base
+  become: true
+  tasks:
+  - name: Get timezone
+    shell: |
+      timedatectl | grep "Time zone" | awk -F':' '{print $2}' | awk '{print $1}'
+    register: timezone
+  - name: show timezone
+    debug:
+      msg: "{{timezone.stdout}}"
+  - name: delete timezone
+    file:
+      path: /etc/timezone
+      state: absent
+  - name: Write timezone to /etc/timezone
+    copy:
+      dest: /etc/timezone
+      content: "{{timezone.stdout}}"
+
+  - name: Set limits.conf
+    copy:
+      src: files/limits.conf
+      dest: /etc/security/
+
+  - name: Set /etc/security/limits.d/20-nproc.conf
+    copy:
+      src: files/20-nproc.conf
+      dest: /etc/security/limits.d/
+
+  - name: Set systemd user.conf
+    lineinfile:
+      path: /etc/systemd/user.conf
+      regexp: '^#DefaultLimit{{item.key}}'
+      line: "DefaultLimit{{item.key}}={{item.value}}"
+    with_items:
+    - {key: 'NOFILE', value: '512000:512000'}
+    - {key: 'NPROC',  value: '102400:102400'}
+    - {key: 'CORE',   value: '0:100000'}
+
+  - name: Set systemd system.conf
+    lineinfile:
+      path: /etc/systemd/system.conf
+      regexp: '^#DefaultLimit{{item.key}}'
+      line: 'DefaultLimit{{item.key}}={{item.value}}'
+    with_items:
+    - {key: 'NOFILE', value: '512000:512000'}
+    - {key: 'NPROC',  value: '102400:102400'}
+    - {key: 'CORE',   value: '0:100000'}
+
+  - name: Disable swap
+    shell: swapoff -a
+
+  - name: Set kernel parameters
+    template:
+      src: template/sysctl.conf
+      dest: /etc/sysctl.conf
+
+  - name: Make link to /etc/sysctl.conf
+    file: 
+      path: /etc/sysctl.d/99-z-sysctl.conf
+      src: /etc/sysctl.conf
+      state: link
+
+  - name: Make sysctl.conf effect
+    shell: sysctl -p
+
+  - name: Reload system config
+    shell: systemctl daemon-reexec
+
+  - name: Set default shell to bash
+    file:
+      path: /bin/sh
+      src: /bin/bash
+      state: link
+
+  - name: Check if /etc/cron.allow exists.
+    stat:
+      path: /etc/cron.allow
+    register: cront_allow_stat
+  - name: Append {{ansible_user}} to /etc/cron.allow
+    lineinfile:
+      path: /etc/cron.allow
+      line: '{{ansible_user}}'
+      insertafter: EOF
+    when: cront_allow_stat.stat.exists == True
+  - name: Allow {{ansible_user}} to create and execute cron tasks
+    lineinfile:
+      path: '/etc/cron.allow'
+      line: '{{ansible_user}}'
+      create: yes
+    when: cront_allow_stat.stat.exists == False
+
+  # 设置crontab可执行权限
+  - name: set executable
+    file:
+      path: '{{item}}'
+      mode: +x
+    with_items:
+    - /usr/bin/crontab
+
+  - name: Transport systemd service file
+    template:
+      src: template/{{item}}
+      dest: /lib/systemd/system/
+    with_items:
+    - disable-thp.service
+
+  - name: start systemd service to disable Transparent Huge Pages
+    systemd:
+      name: disable-thp.service
+      enabled: yes
+      force: yes
+      state: started
+      daemon-reload: yes

@@ -1,0 +1,37 @@
+- name: Install Docker-CE
+  hosts: docker
+  any_errors_fatal: true
+  vars_files:
+  - vars.yaml
+  tasks:
+  - include_tasks: common/docker_predo.yaml
+
+  - include_tasks: common/docker_group_user.yaml
+
+  - name: Create deploy directory
+    file:
+      path: '{{item}}'
+      state: directory
+    with_items:
+    - '{{docker_deploy_dir}}'
+
+  - name: Transport and Unarchive offline package
+    unarchive:
+      src: "{{download_dir}}/{{item}}"
+      dest: "{{docker_deploy_dir}}"
+      extra_opts: [--strip-components=1]
+    with_items:
+    - "{{docker_pkg}}"
+    - "{{docker_rootless_extra_pkg}}"
+
+  - include_tasks: install/containerd.yaml
+
+  - include_tasks: install/docker-ce.yaml
+
+  - include_tasks: install/docker-cli.yaml
+
+  - include_tasks: install/docker-ce-rootless-extras.yaml
+
+  - include_tasks: common/start_docker.yaml
+
+  - include_tasks: common/reset_ansible_cfg.yaml

@@ -1,0 +1,31 @@
+- name: Post check - nvidia cuda
+  hosts: gpu
+  tags: install
+  environment:
+    PATH: /usr/local/cuda/bin:{{ansible_env.PATH}}
+  tasks:
+  - name: Check nvidia GPU driver
+    shell: |
+      nvidia-smi
+    register: driver_info
+  - name: show gpu and nvidia driver info
+    debug:
+      msg: '{{driver_info.stdout_lines}}'
+
+  - name: Check cuda
+    shell: |
+      ls /usr/local/cuda
+
+      nvcc --version
+    register: driver_info
+  - name: show cuda info
+    debug:
+      msg: '{{driver_info.stdout_lines}}'
+
+  - name: Append PATH=/usr/local/cuda/bin to $HOME/.bashrc
+    lineinfile:
+      path: "{{ansible_env.HOME}}/.bashrc"
+      insertafter: EOF
+      line: "{{item}}"
+    with_items:
+    - "export PATH=/usr/local/cuda/bin:$PATH"

@@ -1,0 +1,15 @@
+- name: Post check driver and container runtime for GPU
+  hosts: gpu
+  tags: install
+  tasks:
+  - name: Get docker info
+    shell: docker info
+    register: docker_info
+
+  - debug:
+      msg: '{{docker_info.stdout_lines}}'
+    when: docker_info.stdout.find("nvidia") != -1
+  
+  - debug:
+      msg: nvidia-container-runtime has not aready been configed.
+    failed_when: docker_info.stdout.find("nvidia") == -1

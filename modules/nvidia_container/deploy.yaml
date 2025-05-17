@@ -1,0 +1,17 @@
+- name: Download
+  import_playbook: download.yaml
+
+- name: Do pre-check
+  import_playbook: pre_check.yaml
+
+- name: Backup /etc/docker/daemon.json
+  import_playbook: backup_docker_daemon.yaml
+
+- name: Install nvidia container runtime
+  import_playbook: install_nvidia_container_runtime.yaml
+
+- name: Configuring NVIDIA Container Toolkit
+  import_playbook: configure_nvidia_container_toolkit.yaml
+
+- name: Do post-check
+  import_playbook: post_check.yaml

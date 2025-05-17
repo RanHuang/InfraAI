@@ -1,0 +1,20 @@
+- name: Download packages
+  import_playbook: download.yaml
+
+- name: Deploy htpasswd
+  import_playbook: install_htpasswd.yaml
+
+- name: Deploy Docker Registry
+  import_playbook: install_registry.yaml
+  
+- name: Set Registry Host
+  import_playbook: set_registry_host.yaml
+
+- name: Deploy client tools
+  import_playbook: install_client_tools.yaml
+
+- name: Login docker registry
+  import_playbook: login_registry.yaml
+
+- name: Do post-check
+  import_playbook: post_check.yaml

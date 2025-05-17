@@ -1,0 +1,1 @@
+python_home: '{{base_deploy_dir}}/python3'

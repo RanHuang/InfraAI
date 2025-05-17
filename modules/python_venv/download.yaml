@@ -1,0 +1,34 @@
+- name: Download offline packages
+  hosts: localhost
+  connection: local
+  tags: download
+  vars_files:
+  - vars.yaml
+  tasks:
+  - debug:
+      msg: "miniconda pkg: {{miniconda_pkg}}"
+  - name: check if miniconda pkg exists
+    stat:
+      path: "{{llm_download_dir}}/{{miniconda_pkg}}"
+    register: miniconda_pkg_result
+  - name: Download package {{miniconda_pkg}}
+    get_url:
+      url: '{{download_url}}/{{miniconda_pkg}}'
+      dest: '{{llm_download_dir}}'
+      force: no
+      validate_certs: false
+    when: not miniconda_pkg_result.stat.exists
+
+  - debug:
+      msg: "torch pkg: {{torch_pkg}}"
+  - name: check if torch pkg exists
+    stat:
+      path: "{{llm_download_dir}}/{{torch_pkg}}"
+    register: torch_pkg_result
+  - name: Download package {{torch_pkg}}
+    get_url:
+      url: '{{download_url}}/{{torch_pkg}}'
+      dest: '{{llm_download_dir}}'
+      force: no
+      validate_certs: false
+    when: not torch_pkg_result.stat.exists

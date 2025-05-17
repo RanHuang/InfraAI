@@ -1,0 +1,63 @@
+- name: Install docker registry
+  hosts: registry
+  tags: install
+  vars_files:
+  - vars.yaml
+  tasks:
+  - name: Create data directory for registry
+    file:
+      path: '{{item}}'
+      state: directory
+    with_items:
+    - '{{ registry_data_dir }}'
+
+  - name: Create deploy directory for registry
+    file:
+      path: '{{item}}'
+      state: directory
+    with_items:
+    - '{{registry_deploy_dir}}'
+
+  - name: Create soft link
+    file:
+      src: "{{registry_deploy_dir}}"
+      dest: "{{registry_home}}"
+      state: link
+
+  - name: Transport htpasswd
+    unarchive:
+      src: "{{ download_dir }}/{{ item }}"
+      dest: "{{ registry_home }}"
+    with_items:
+    - "{{ registry_pkg }}"
+
+  - name: Transport start script
+    template:
+      src: template/{{item}}
+      dest: "{{registry_home}}/"
+      mode: "0754"
+    with_items:
+    - start.sh
+
+  - name: Upload config file
+    template:
+      src: template/{{ item }}
+      dest: "{{registry_home}}/"
+    with_items:
+    - config.yml
+
+  - name: Transport systemd service
+    template:
+      src: template/{{item}}
+      dest: /lib/systemd/system/
+    become: true
+    with_items:
+    - registry.service
+
+  - name: Start docker registry
+    systemd:
+      name: registry.service
+      enabled: true
+      state: started
+      daemon-reload: true
+    become: true

@@ -1,0 +1,5 @@
+# base_deploy_dir: /opt/infra
+# base_bin_dir: '{{base_deploy_dir}}/bin'
+base_log_dir: '{{base_deploy_dir}}/log'
+base_log_dir_soft: /var/log/infra
+base_tmp_dir: '{{base_deploy_dir}}/tmp'

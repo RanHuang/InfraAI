@@ -1,0 +1,67 @@
+- name: Pre-check network settings
+  hosts: base
+  vars:
+    # 检查项启用开关
+    check_firewalld: true
+    check_ipv6: true
+    check_ipv4: true
+    check_iptables: true
+  tasks:
+  # check multiple NIC
+  - name: Show ansible default IPv4
+    debug:
+      msg: 'parameter_ipv4: {{inventory_hostname}} default_ipv4: {{ansible_default_ipv4.address}}'
+  - name: Check multiple NIC(Network Interface Card)
+    fail:
+      msg: "The default NIC is not equal to ip used in base.yaml."
+    when: 'inventory_hostname != ansible_default_ipv4.address'
+
+  # 防火墙firewalld必须关闭禁用
+  - name: firewalld should be disabled
+    shell: systemctl is-active firewalld.service
+    become: true
+    register: firewalld_service
+    failed_when: firewalld_service.stdout == "active"
+
+  # ipv6 should be enabled
+  # 内核必须支持IPv6（网卡无需开启），否则监听双栈的的服务无法启动
+  - name: Check kernel enabled IPv6
+    stat:
+      path: "/proc/sys/net/ipv6"
+    check_mode: true
+    register: ipv6_dir_to_check
+    failed_when: check_ipv6 and not (ipv6_dir_to_check.stat.isdir is defined and ipv6_dir_to_check.stat.isdir)
+
+  # 节点网段与docker && k8s网段冲突检测
+  - name: show first segment of node ip
+    debug:
+      msg: "{{inventory_hostname.split('.')[0]}}"
+
+  - name: Check node inet conflict with docker (172.x)
+    fail:
+      msg: "Node IP {{inventory_hostname}} conflicts with docker ip range 172.x"
+    when:
+    - check_ipv4
+    - inventory_hostname.split(".")[0] == "172"
+
+  # 干净的Linux系统中iptables规则中不应该包含DROP规则
+  - name: check whether /sbin/iptables exists
+    stat: 
+      path: /sbin/iptables
+    register: iptables_state
+  - name: check whether iptables has any drop rule
+    block:
+    - name: iptables -L -n -v
+      shell: |
+        iptables -L -n -v
+      become: true
+      register: iptables_rules
+    - name: show iptables rules
+      debug:
+        msg: "{{iptables_rules.stdout_lines}}"
+    - fail:
+        msg: "there should not be any drop rule in iptables. check command: sudo iptables -L -n -v | grep -i drop"
+      when: iptables_rules.stdout.find("DROP") != -1
+    when: 
+    - check_iptables 
+    - iptables_state.stat.exists == True

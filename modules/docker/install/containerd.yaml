@@ -1,0 +1,32 @@
+- name: Copy static binary file to /usr/bin/ for containerd
+  copy:
+    src: '{{docker_deploy_dir}}/{{item}}'
+    dest: /usr/bin/
+    mode: +x
+    remote_src: true
+  become: true
+  with_items:
+  - containerd
+  - containerd-shim-runc-v2
+  - ctr
+  - runc
+
+- name: Create directory /etc/containerd
+  file:
+    path: /etc/containerd
+    state: directory
+  become: true
+
+- name: Transport config.toml to /etc/containerd
+  copy:
+    src: etc/config.toml
+    dest: /etc/containerd/
+  become: true
+
+- name: Transport  systemd service file for containerd
+  copy:
+    src: 'systemd/{{item}}'
+    dest: /lib/systemd/system/
+  become: true
+  with_items:
+  - containerd.service

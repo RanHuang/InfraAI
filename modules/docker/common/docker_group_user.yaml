@@ -1,0 +1,55 @@
+- name: Create Docker group
+  group:
+    name: docker
+    state: present
+  become: true
+
+- name: Create Docker user
+  user:
+    name: docker
+    group: docker
+    state: present
+    shell: /usr/bin/false
+    home: /home/docker
+    createhome: yes
+  become: true
+
+# 添加docker部署账号
+- name: Check whether user docker exists.
+  command: id -u docker
+  failed_when: False
+  register: user_state
+- name: add user docker
+  command: useradd -K UMASK=022 -g docker -m docker
+  become: yes
+  when: user_state.rc != 0
+
+# 该步骤可忽略
+- name: set a random password for user docker
+  shell: |
+    user=docker && text_password=$(openssl rand -base64 20) && echo $text_password
+    echo $user:$text_password | chpasswd
+  become: yes
+  failed_when: false
+
+# 将docker账号设为nologin
+- name: get nologin path
+  shell: |
+    cat /etc/passwd | grep nologin | head -n 1 | awk -F ':' '{print $7}'
+  become: true
+  register: nologin_path
+- name: set user docker nologin
+  user:
+    name: docker
+    shell: "{{nologin_path.stdout}}"
+  become: true
+  when: nologin_path.stdout != ""
+  failed_when: false
+
+- name: Add current login user to docker group
+  user:
+    name: "{{ ansible_user_id }}"
+    groups: 
+    - docker
+    append: yes
+  become: true

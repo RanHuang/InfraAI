@@ -1,0 +1,40 @@
+- name: Install deb packages 
+  hosts: base
+  environment:
+    PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:{{ansible_env.PATH}}'
+  become: true
+  tasks:
+  - name: Show OS type
+    debug:
+      msg: '{{ansible_distribution}} {{ansible_distribution_version}}'
+  # 根据包管理工具判断Linux发行版类型
+  - name: Check package manager
+    shell: |
+      which dnf ||  which yum || which apt
+    register: pkg_manager
+    failed_when: false
+  - name: The OS is not in Debian family
+    meta: end_play
+    when: "'apt' not in pkg_manager.stdout"
+
+  - name: Update apt sources - apt update
+    shell: apt update
+
+  - name: Install curl
+    shell: apt install curl --assume-yes
+
+  - name: Install zstd
+    shell: apt install zstd --assume-yes
+
+  - name: Install ethtool
+    shell: apt install ethtool --assume-yes
+
+  - name: Install libncurses5 (for mysql cli)
+    shell: apt install libncurses5 --assume-yes
+
+  - name: Install libaio (for mysqld)
+    shell: apt install libaio1 --assume-yes --allow-downgrades
+
+  - name: Install libnuma-dev (for mysqld)
+    shell: apt install libnuma-dev --assume-yes
+    failed_when: false

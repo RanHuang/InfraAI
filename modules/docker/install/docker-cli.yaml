@@ -1,0 +1,9 @@
+- name: Copy static binary file to /usr/bin/ for docker-ce-cli
+  copy:
+    src: '{{docker_deploy_dir}}/{{item}}'
+    dest: /usr/bin/
+    mode: +x
+    remote_src: true
+  become: true
+  with_items:
+  - docker

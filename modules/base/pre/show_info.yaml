@@ -1,0 +1,21 @@
+- name: pre-check of base
+  hosts: base
+  gather_facts: yes
+  tasks:
+  - name: run hostnamectl
+    shell: hostnamectl
+    register: host_info
+  - name: Show host info
+    debug:
+      msg: '{{host_info.stdout_lines}}'
+  
+  - name: gather hostname info
+    shell: |
+        echo "inventory_hostname: {{inventory_hostname}}"
+        echo "ansible_hostname: {{ansible_hostname}}"
+        echo "ansible_fqdn: {{ansible_fqdn}}"
+        echo "ansible_facts['hostname']: {{ansible_facts['hostname']}}"
+    register: hostname_info
+  - name: show hostname info
+    debug:
+      msg: '{{hostname_info.stdout_lines}}'

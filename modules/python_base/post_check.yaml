@@ -1,0 +1,37 @@
+- name: Post-check of python3
+  hosts: python
+  tags: postdo
+  vars_files:
+  - vars.yaml
+  environment:
+    PATH: '{{python_home}}/usr/bin:{{ansible_env.PATH}}'
+  tasks:
+  - name: Check python Environment
+    command: python3 --version
+    register: pythoninfo
+  - name: python status
+    debug:
+      msg: "{{pythoninfo.stdout}}"
+  
+  - name: Check ansible-playbook Environment
+    command: ansible-playbook --version
+    register: ansible_info
+  - name: ansible info
+    debug:
+      msg: "{{ansible_info.stdout_lines}}"
+
+  - set_fact:
+      python_deploy_dir: "{{base_deploy_dir}}/{{ python_pkg | replace('.tar.gz', '') }}"
+  
+  - name: Check python disk usage
+    shell: du -s {{python_deploy_dir}} | tail -1 | awk '{print $1}'
+    register: disk_usage
+  - name: check python deploy directory capacity with -h
+    shell: du -sh {{python_deploy_dir}}
+    register: show_disk_usage
+  - debug:
+      msg: "{{inventory_hostname}} {{python_deploy_dir}} capacity: {{show_disk_usage.stdout}}, {{disk_usage.stdout}}"
+  - name: Capacity of {{python_deploy_dir}} should be larger than 100M
+    fail:
+      msg: "{{python_deploy_dir}} directory of {{inventory_hostname}} is smaller than 100M, You can check with command: df -sh {{python_deploy_dir}}"
+    when: disk_usage.stdout | int < 102400

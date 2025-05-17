@@ -1,0 +1,19 @@
+[Unit]
+Description=Qdrant Service
+After=network.target
+
+[Service]
+Type=simple
+
+User={{ ansible_user }}
+
+Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+WorkingDirectory={{ qdrant_home }}
+ExecStart={{ qdrant_home }}/start.sh
+
+Restart=always
+RestartSec=60
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,20 @@
+# x86_64
+docker_pkg_x86_64: docker-linux-static-stable-x86_64-25.0.5.tgz
+docker_rootless_extra_pkg_x86_64: docker-rootless-extras-linux-static-stable-x86_64-25.0.5.tgz
+docker_plugins_buildx_pkg_x86_64: docker-buildx-linux-amd64-v0.22.0.tar.gz
+docker_plugins_compose_pkg_x86_64: docker-compose-linux-x86_64-v2.34.0.tar.gz
+
+# aarch64
+docker_pkg_aarch64: docker-linux-static-stable-aarch64-25.0.5.tgz
+docker_rootless_extra_pkg_aarch64: docker-rootless-extras-linux-static-stable-aarch64-25.0.5.tgz
+docker_plugins_buildx_pkg_aarch64: docker-buildx-linux-arm64-v0.22.0.tar.gz
+docker_plugins_compose_pkg_aarch64: docker-compose-linux-aarch64-v2.34.0.tar.gz
+
+# 
+docker_pkg: "{{docker_pkg_x86_64 if ansible_architecture == 'x86_64' else docker_pkg_aarch64}}"
+docker_rootless_extra_pkg: "{{docker_rootless_extra_pkg_x86_64 if ansible_architecture == 'x86_64' else docker_rootless_extra_pkg_aarch64}}"
+docker_plugins_buildx_pkg: "{{docker_plugins_buildx_pkg_x86_64 if ansible_architecture == 'x86_64' else docker_plugins_buildx_pkg_aarch64}}"
+docker_plugins_compose_pkg: "{{docker_plugins_compose_pkg_x86_64 if ansible_architecture == 'x86_64' else docker_plugins_compose_pkg_aarch64}}"
+
+# noarch
+docker_completion_file: docker-completion

@@ -1,0 +1,80 @@
+- name: Pre check before install nvidia container runtime
+  hosts: gpu
+  tags: install
+  environment:
+    PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:/sbin::{{base_bin_dir}}:{{ansible_env.PATH}}'
+  tasks:
+  - name: Nvidia GPU not support on aarch64
+    debug: 
+      msg: 'architecture: {{ansible_architecture}}'
+    failed_when: ansible_architecture == 'aarch64'
+
+  # 检测NVIDIA GPU显卡
+  - name: Run command to check GPU
+    shell:
+      lspci | grep -i NVIDIA
+    register: gpu_check
+    ignore_errors: yes
+  - name: Display GPU information
+    debug:
+      msg: "{{ gpu_check.stdout }}"
+    when: gpu_check.rc == 0
+  - debug:
+      msg: "There is no GPU in the host."
+    failed_when: gpu_check.rc != 0
+
+  # 获取Linux系统发行版类型
+  - name: Check package manager
+    shell: |
+      which dnf ||  which yum || which apt
+    register: pkg_manager
+    failed_when: false
+  - debug:
+      msg: '{{pkg_manager}}'
+  - name: Determine distribution family based on package manager
+    set_fact:
+      ansible_os_family: "RedHat" 
+    when: "'dnf' in pkg_manager.stdout or 'yum' in pkg_manager.stdout"
+  - set_fact:
+      ansible_os_family: "Debian"
+    when: "'apt' in pkg_manager.stdout"
+  - name: Display OS Family
+    debug:
+      msg: "The operating system is of family {{ ansible_os_family }}"
+
+  - name: check kernel and linux-headers version
+    block:
+    - name: get kernel and linux-headers version
+      shell: |
+        uname -r
+        dpkg -l | grep linux-headers
+      register: kernel_version
+    - name: show kernel version
+      debug:
+        msg: '{{kernel_version.stdout_lines}}'
+    when: "'apt' in pkg_manager.stdout"
+  - name: check kernel-devel and kernel-headers version
+    block:
+    - name: get kernel-devel and kernel-headers version
+      shell: |
+        uname -r
+        rpm -qa | grep kernel
+      register: kernel_version
+    - name: show kernel version
+      debug:
+        msg: '{{kernel_version.stdout_lines}}'
+    when: "'dnf' in pkg_manager.stdout or 'yum' in pkg_manager.stdout"
+
+  - name: check modules about kernel version
+    shell: |
+      uname -r
+      ls /lib/modules/
+      ls /lib/modules/$(uname -r)
+    register: module_info
+    ignore_errors: yes
+  - name: Display modules info
+    debug:
+      msg: '{{module_info.stdout_lines}}'
+  - debug:
+      msg: "There is no module matched kernel version in /lib/modules"
+    failed_when: module_info.rc != 0

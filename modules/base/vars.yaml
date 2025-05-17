@@ -1,0 +1,6 @@
+# fzf
+fzf_shell_bash_pkg: fzf-shell-bash-2025-04-02.tar.gz
+
+fzf_pkg_x86_64: fzf-0.61.0-linux_amd64.tar.gz
+fzf_pkg_aarch64: fzf-0.61.0-linux_arm64.tar.gz
+fzf_pkg: "{{fzf_pkg_x86_64 if ansible_architecture == 'x86_64' else fzf_pkg_aarch64}}"

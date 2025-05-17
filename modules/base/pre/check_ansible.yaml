@@ -1,0 +1,35 @@
+- name: Pre-check Operating System base
+  hosts: base
+  vars:
+    check_ansible_builtin: true
+  tasks:
+  # 预装python3
+  - name: Verify the existence of /usr/bin/python3
+    stat: 
+      path: /usr/bin/python3
+    register: python3_state
+  - fail:
+      msg: 'python3 should be pre-installed. check with command: which python3 ; ls -alh /usr/bin | grep python ; rpm -qa | grep python'
+    when: python3_state.stat.exists == False
+
+  # ansible_lsb, ansible_os_family, ansible_distribution变量值应存在
+  - name: Check ansible_lsb not null
+    fail:
+      msg: "Failed to get built-in variable 'ansible_lsb', check with command: ansible base -m setup -a 'filter=ansible_lsb'"
+    when:
+    - ansible_lsb is undefined or ansible_lsb == ""
+    - check_ansible_builtin
+
+  - name: Check ansible_os_family not null
+    fail:
+      msg: "Failed to get built-in variable 'ansible_os_family', check with command: ansible base -m setup -a 'filter=ansible_os_family'"
+    when:
+    - ansible_os_family is undefined or ansible_os_family == ""
+    - check_ansible_builtin
+
+  - name: Check ansible_distribution not null
+    fail:
+      msg: "Failed to get built-in variable 'ansible_distribution', check with command: ansible base -m setup -a 'filter=ansible_distribution'"
+    when:
+    - ansible_distribution is undefined or ansible_distribution == ""
+    - check_ansible_builtin

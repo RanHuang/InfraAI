@@ -1,0 +1,21 @@
+- name: Pre-check Before Install Docker-CE
+  hosts: docker
+  tags: predo
+  environment:
+    PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:/sbin:{{ansible_env.PATH}}'
+  tasks:
+  # show os distribution and version
+  - debug:
+      var: ansible_distribution
+  - debug:
+      var: ansible_os_family
+  - debug:
+      var: ansible_distribution_major_version
+  - debug:
+      var: ansible_distribution_version
+
+  - name: Delete /var/lib/docker
+    file:
+      path: /var/lib/docker
+      state: absent
+    become: true

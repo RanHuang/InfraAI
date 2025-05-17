@@ -1,0 +1,34 @@
+- name: Install docker cli-plugins
+  hosts: docker
+  tags: install
+  any_errors_fatal: true
+  vars_files:
+  - vars.yaml
+  tasks:
+  - name: Create directory for docker/cli-plugins
+    file:
+      path: "{{item}}"
+      state: directory
+      recurse: true
+    become: true
+    with_items:
+    - /usr/libexec/docker/cli-plugins
+
+  - name: Transport and Unarchive cli-plugins package
+    unarchive:
+      src: "{{download_dir}}/{{item}}"
+      dest: /usr/libexec/docker/cli-plugins/
+    become: true
+    loop:
+    - "{{docker_plugins_buildx_pkg}}"
+    - "{{docker_plugins_compose_pkg}}"
+
+  - name: chmod +x to cli-plugins
+    file:
+      path: '/usr/libexec/docker/cli-plugins/{{item}}'
+      state: file
+      mode: +x
+    become: true
+    with_items:
+    - docker-buildx
+    - docker-compose

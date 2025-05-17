@@ -1,0 +1,6 @@
+- name: Login docker registry
+  hosts: docker
+  tags: install
+  tasks:
+  - name: docker login
+    shell: docker login {{registry_url}} -u {{registry_username}} -p {{registry_password}}

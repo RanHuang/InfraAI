@@ -1,0 +1,46 @@
+- name: Basic Environment - Create Deploy Directory
+  hosts: base
+  become: true
+  tasks:
+  # 创建部署根目录、日志目录、业务配置根目录
+  - name: Create deploy base directory
+    file:
+      path: "{{item}}"
+      state: directory
+      recurse: true
+    with_items:
+    - "{{base_deploy_dir}}"
+    - "{{base_log_dir}}"
+    - '{{base_bin_dir}}'
+    - '{{base_tmp_dir}}'
+
+  # 确保部署目录属组为部署账户
+  - name: Create deploy base directory
+    file:
+      path: "{{item}}"
+      owner: "{{ansible_user}}"
+      group: "{{ansible_user}}"
+      mode: '0755'
+    with_items:
+    - "{{base_deploy_dir}}"
+    - "{{base_log_dir}}"
+    - '{{base_bin_dir}}'
+    - '{{base_tmp_dir}}'
+
+  - name: Create soft link {{base_log_dir_soft}}
+    file:
+      path: "{{base_log_dir_soft}}"
+      src: "{{base_log_dir}}"
+      state: link
+      force: yes
+      owner: "{{ansible_user}}"
+      group: "{{ansible_user}}"
+      mode: '0755'
+  # 确保数据目录的属组为部署账户
+  - name: Ensure the group and owner of data directory
+    file:
+      path: "{{item}}"
+      state: directory
+      owner: "{{ansible_user}}"
+      group: "{{ansible_user}}"
+    with_items: "{{data_dirs}}"

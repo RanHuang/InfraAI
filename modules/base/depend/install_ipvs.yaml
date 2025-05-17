@@ -1,0 +1,39 @@
+- name: Install and Load ipvs related modules.
+  hosts: base
+  tags: install
+  become: true
+  tasks:
+  - name: Install ipvsadm ipset for k8s-ipvs
+    shell: yum install {{item}} -y
+    with_items:
+    - ipvsadm
+    - ipset
+    when: ansible_distribution == "CentOS" or ansible_distribution == "RedHat" or ("Kylin" in ansible_distribution)
+
+  - name: Install ipvsadm ipset for k8s-ipvs
+    shell: apt -y install ipvsadm ipset --assume-yes
+    when: ansible_distribution == "Debian" or ansible_distribution == "Ubuntu"
+
+  - name: Load ipvs related modules
+    shell: |
+      modprobe -- ip_vs
+      modprobe -- ip_vs_rr
+      modprobe -- ip_vs_wrr
+      modprobe -- ip_vs_sh
+
+  # Linux kernel从某个版本开始内核模块nf_conntrack_ipv4被nf_conntrack取代
+  - name: Load module - nf_conntrack_ipv4
+    shell: |
+      modprobe -- nf_conntrack_ipv4
+    failed_when: false
+  # 在不确认内核版本的情况下nf_conntrack_ipv4和nf_conntrack都try load一下
+  - name: Load module - nf_conntrack
+    shell: |
+      modprobe -- nf_conntrack
+    failed_when: false
+
+  - name: check mod - nf_conntrack
+    shell: lsmod | grep nf_conntrack
+
+  - name: check mod - ipvs
+    shell: lsmod | grep ip_vs

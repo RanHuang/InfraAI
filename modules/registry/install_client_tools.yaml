@@ -1,0 +1,10 @@
+- name: Deploy docker client tools
+  hosts: docker
+  tags: install
+  tasks:
+  - name: Upload load_image.sh
+    template:
+      src: "template/load_image.sh"
+      dest: /usr/local/bin/
+      mode: 0755
+    become: true

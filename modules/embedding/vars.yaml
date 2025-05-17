@@ -1,0 +1,10 @@
+embedding_deploy_dir: '{{ base_deploy_dir }}/embedding'
+
+vllm_image: vllm/vllm-openai:v0.8.5
+embedding_serve_port: 8080
+model_name: bge-m3
+# model_name: gte_Qwen2-1.5B-instruct
+
+model_pkg: "{{ model_name }}.tar.gz"
+
+models_dir: '{{ data_dirs[-1] }}/models'

@@ -1,0 +1,73 @@
+- name: Uninstall k8s gpu
+  hosts: gpu
+  serial: 1
+  vars:
+    enable_uninstall: false
+    daemon_bak_file: daemon.json.baseorig
+    containerd_bak_file: config.toml.baseorig
+  tasks:
+  - name: Attention! Uninstall is not supported by default.
+    meta: end_play
+    when: enable_uninstall == false
+
+  # Docker
+  - name: Get docker info
+    shell: docker info
+    register: docker_info
+  - debug:
+      msg: nvidia-container-runtime has aready been configed.
+    when: docker_info.stdout.find("nvidia") != -1
+  - name: Restore /etc/docker/daemon.json
+    block:
+    - name: Restore daemon.json
+      shell: |
+        cp -f {{daemon_bak_file}} daemon.json
+      args:
+        chdir: /etc/docker/
+      become: true
+    - name: Restart docker service
+      systemd:
+        state: restarted
+        name: docker
+      become: true
+    when: docker_info.stdout.find("nvidia") != -1
+  # Containerd
+  # /etc/containerd/config.toml
+
+  # 根据包管理工具判断Linux发行版类型
+  - name: Check package manager
+    shell: |
+      which dnf ||  which yum || which apt
+    register: pkg_manager
+    failed_when: false
+  # Debian - apt
+  # sudo apt --fix-broken install
+  - name: Uninstall nvidia container packages using apt
+    apt:
+      name: 
+      - libnvidia-container-tools
+      - libnvidia-container1
+      - nvidia-container-runtime
+      - nvidia-container-toolkit
+      - nvidia-container-toolkit-base
+      state: absent
+    become: true
+    when: ansible_distribution == "Ubuntu"
+  # RHEL
+  - name: Uninstall nvidia container packages using yum
+    yum:
+      name: 
+      - libnvidia-container-tools
+      - libnvidia-container1
+      - nvidia-container-toolkit
+      - nvidia-container-toolkit-base
+      state: absent
+    become: true
+    when: ansible_distribution == "CentOS" or ansible_distribution == "RedHat"
+
+  - name: Remove deploy directories.
+    file:
+      path: "{{item}}"
+      state: absent
+    with_items:
+    - "{{nvidia_deploy_dir}}"

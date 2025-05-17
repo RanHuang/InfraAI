@@ -1,0 +1,29 @@
+- name: Post check for miniconda3
+  hosts: gpu
+  tags: install
+  vars_files:
+  - vars.yaml
+  environment:
+    PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:/sbin:{{conda_bin_dir}}:{{ansible_env.PATH}}'
+  tasks:
+  - name: list conda env
+    shell: |
+      conda -V
+      conda env list
+    register: conda_info
+    args:
+      executable: /bin/bash
+
+  - name: show conda info
+    debug:
+      msg: '{{conda_info.stdout_lines}}'
+
+  - name: get pip index url
+    shell: |
+      cat {{ansible_env.HOME}}/.config/pip/pip.conf
+    register: pip_url
+    args:
+      executable: /bin/bash
+  - name: show pip url
+    debug:
+      msg: '{{pip_url.stdout_lines}}'

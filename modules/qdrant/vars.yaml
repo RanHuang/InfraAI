@@ -1,0 +1,11 @@
+
+qdrant_version: 1.13.6
+qdrant_pkg: qdrant-x86_64-unknown-linux-musl-v{{qdrant_version}}.tar.gz
+
+qdrant_deploy_dir: '{{ base_deploy_dir }}/qdrant-{{ qdrant_version }}'
+qdrant_log_dir: '{{ base_log_dir }}/qdrant'
+
+
+qdrant_home: '{{ base_deploy_dir }}/qdrant'
+qdrant_http_port: 6333
+qdrant_data_dir: '{{ data_dirs[-1] }}/qdrant'

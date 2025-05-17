@@ -1,0 +1,118 @@
+- name: Pre Do - change system config file
+  hosts: base
+  tasks:
+  # 修改/etc/ssh/sshd_config配置
+  - name: set AllowTcpForwarding yes
+    replace: 
+      path: /etc/ssh/sshd_config
+      regexp: '^AllowTcpForwarding.*no'
+      replace: 'AllowTcpForwarding yes'
+      backup: true
+    register: modify_result
+    become: true
+
+  - name: restart sshd
+    systemd:
+      name: sshd
+      state: restarted
+    become: true
+    when: modify_result.changed
+
+  # 提升/etc下账号密码相关文件访问权限
+  - name: Remove immutable attribution for files under /etc
+    file:
+      path: "{{item}}"
+      attr: -i
+    become: true
+    failed_when: false
+    when: ansible_os_family != "Suse"
+    with_items:
+    - "/etc/group"
+    - "/etc/passwd"
+    - "/etc/shadow"
+    - "/etc/gshadow"
+  # 在$HOME/.bashrc中增加"export PATH=/usr/sbin:$PATH"
+  - name: create ~/.bashrc if not exists
+    file:
+      path: "{{ansible_env.HOME}}/.bashrc"
+      state: touch
+
+  - name: Append to $HOME/.bashrc
+    lineinfile:
+      path: "{{ansible_env.HOME}}/.bashrc"
+      insertafter: EOF
+      line: "{{item}}"
+    with_items:
+    - "export PATH=/usr/sbin:$PATH"
+
+  # 针对没有/etc/resolv.conf的环境，预先创建
+  - name: create /etc/resolv.conf if not exist
+    file:
+      path: /etc/resolv.conf
+      state: touch
+      mode: 0644
+    become: true
+
+  # update timestamp
+  - name: Collect facts
+    setup:
+  - name: backup file /etc/resolv.conf and /etc/hosts
+    copy: 
+      src: "/etc/{{item}}"
+      dest: "/tmp/{{item}}-{{ansible_date_time.iso8601_basic_short}}"
+    become: true
+    with_items:
+    - resolv.conf
+    - hosts
+  
+  # 修改/etc/hosts配置
+  - name: replace if exists 127.0.1.1 in /etc/hosts
+    lineinfile:
+      path: /etc/hosts
+      search_string: '127.0.1.1'
+      line: '127.0.0.1 localhost'
+    become: true
+  - name: delete only localhost in /etc/hosts
+    lineinfile:
+      path: /etc/hosts
+      regexp: '^localhost.*'
+      state: absent
+    become: true
+  - name: cat /etc/hosts
+    shell: cat /etc/hosts
+    register: etc_hosts_info
+  - name: Show /etc/hosts
+    debug:
+      msg: '{{etc_hosts_info.stdout_lines}}'
+
+  - name: Delete domain info in /etc/hosts if IP matched
+    lineinfile:
+      path: /etc/hosts
+      search_string: '{{item}}'
+      state: absent
+    become: true
+    with_items: 
+    - '{{groups["base"]}}'
+
+  - name: Remove search domain in /etc/resolv.conf
+    lineinfile:
+      path: /etc/resolv.conf
+      regexp: 'search.*'
+      state: absent
+    become: true
+
+  - name: Restore domain info to /etc/hosts
+    lineinfile:
+      path: /etc/hosts
+      line: '{{item}}'
+      insertafter: EOF
+    become: true
+    with_items: 
+    - '{{inventory_hostname}} {{ansible_hostname}}'
+    - '{{inventory_hostname}} {{ansible_fqdn}}'
+
+  - name: Delete /etc/mysql if exists
+    file:
+      path: /etc/mysql
+      state: absent
+    become: true

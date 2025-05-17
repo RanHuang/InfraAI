@@ -1,0 +1,5 @@
+nvidia_deploy_dir: '{{base_deploy_dir}}/nvidia'
+
+cuda_pkg: cuda_12.4.1_550.54.15_linux.run
+
+nvidia_gpu_driver_pkg: NVIDIA-Linux-x86_64-550.144.03.run

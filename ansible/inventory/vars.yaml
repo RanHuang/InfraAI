@@ -1,0 +1,10 @@
+all:
+  ansible_user: "{{ ansible_env.USER }}"
+  data_dirs:
+  - /data00
+  download_dir: /data00/download
+  llm_download_dir: '{{download_dir}}'
+  download_url: https://dev.tos-cn-beijing.ivolces.com
+  base_deploy_dir: /opt/infra
+  base_bin_dir: '{{base_deploy_dir}}/bin'
+  ansible_port: 22

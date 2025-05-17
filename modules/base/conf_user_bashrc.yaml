@@ -1,0 +1,113 @@
+- name: Basic Environment - config user bashrc
+  hosts: base
+  tasks:
+  - name: Copy profile to $HOME
+    template:
+      src: template/{{item}}
+      dest: "{{ansible_env.HOME}}/.bash_system_info"
+    with_items:
+    - "bash_system_info.sh"
+
+  - name: create ~/.bashrc if not exists
+    file:
+      path: "{{ansible_env.HOME}}/.bashrc"
+      state: touch
+
+  - name: Append umask 0002 to $HOME/.bashrc
+    lineinfile:
+      path: "{{ansible_env.HOME}}/.bashrc"
+      insertafter: EOF
+      line: "{{item}}"
+    with_items:
+    - "umask 002"
+  
+  - name: unset MAILCHECK
+    lineinfile:
+      dest: "{{ansible_env.HOME}}/.bashrc"
+      line: "{{item}}"
+      state: present
+      insertafter: EOF
+    with_items:
+    - "# disable mail notification"
+    - "unset MAILCHECK"
+  - name: Creates an entry 'MAILTO=""' on top of crontab
+    cron:
+      name: MAILTO
+      env: true
+      job: ""
+
+  - name: Add ll alias to $HOME/.bashrc
+    lineinfile:
+      path: "{{ansible_env.HOME}}/.bashrc"
+      insertafter: EOF
+      line: "{{item}}"
+    with_items:
+    - "alias la='ls -lah --color=auto'"
+    - "alias ll='ls -lh --color=auto'"
+  - name: create ~/.bash_profile if not exists
+    file:
+      path: "{{ansible_env.HOME}}/.bash_profile"
+      state: touch
+  - name: Append source $HOME/.bashrc to $HOME/.bash_profile
+    lineinfile:
+      path: "{{ansible_env.HOME}}/.bash_profile"
+      insertafter: EOF
+      line: "{{item}}"
+    with_items:
+    - "# Added by AutoDeploy"
+    - '. "$HOME/.bashrc"'
+    - '. "$HOME/.bash_system_info"'
+  
+  # set vimrc
+  - name: ensure .vimrc exists
+    file:
+      path: "{{ansible_env.HOME}}/.vimrc"
+      state: touch
+      mode: 0644
+  - name: Insert configurations into vimrc
+    lineinfile:
+      dest: "{{ansible_env.HOME}}/.vimrc"
+      line: "{{item}}"
+      state: present
+      insertafter: EOF
+    with_items:
+    - "set paste"
+    - "set mouse-=a"
+    - "syntax on"
+
+  - name: Create bin directoy in {{ansible_env.HOME}}
+    file:
+      path: '{{item}}'
+      state: directory
+      recurse: true
+    with_items:
+    - '{{ansible_env.HOME}}/.local/bin'
+
+  - name: Set User environment PATH
+    lineinfile:
+      dest: "{{ansible_env.HOME}}/.bashrc"
+      line: "{{item}}"
+      state: present
+      insertafter: EOF
+    with_items:
+    - "# User environment PATH"
+    - PATH="{{ansible_env.HOME}}/.local/bin:{{base_bin_dir}}:$PATH"
+
+  - name: Set PS1
+    lineinfile:
+      dest: "{{ansible_env.HOME}}/.bashrc"
+      line: "{{item}}"
+      state: present
+      insertafter: EOF
+    with_items:
+    - "# PS1: show host ip; color: green"
+    - export PS1="\[\033[01;32m\]\u@{{inventory_hostname}}\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\$ "
+
+  - name: Set bash alias of ssh login
+    lineinfile:
+      dest: "{{ansible_env.HOME}}/.bashrc"
+      line: "alias to-{{item.split('.') | last}}='ssh {{item}}'"
+      state: present
+      insertafter: EOF
+    with_items:
+    - "{{groups['all']}}"

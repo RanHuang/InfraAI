@@ -1,0 +1,8 @@
+{% for host in groups['base'] %}
+{% if hostvars[host]['ansible_hostname'] != "localhost" %}
+{{host}} {{hostvars[host]['ansible_hostname']}}
+{% endif %}
+{% if hostvars[host]['ansible_fqdn'] != "localhost" %}
+{{host}} {{hostvars[host]['ansible_fqdn']}}
+{% endif %}
+{% endfor %}

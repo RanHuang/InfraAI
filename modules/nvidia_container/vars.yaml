@@ -1,0 +1,4 @@
+nvidia_deploy_dir: '{{base_deploy_dir}}/nvidia'
+
+nvidia_container_rpm_pkg: nvidia-container-rpm-x86_64-1.15.0.tar.gz
+nvidia_container_deb_pkg: nvidia-container-deb-x86_64-1.15.0.tar.gz

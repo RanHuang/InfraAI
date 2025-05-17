@@ -1,0 +1,44 @@
+- name: Install embedding model
+  hosts: gpu
+  tags: install
+  vars_files:
+  - vars.yaml
+  tasks:
+  - name: Create embedding model deploy directory
+    file:
+      path: "{{ embedding_deploy_dir }}"
+      state: directory
+      mode: 0755
+  
+  - name: Upload embedding deploy scripts
+    template:
+      src: template/{{ item }}
+      dest: "{{ embedding_deploy_dir }}"
+      mode: 0755
+    with_items:
+    - start.sh
+
+  - name: Upload embedding systemd service file
+    template:
+      src: template/{{ item }}
+      dest: /lib/systemd/system/{{item}}
+    become: yes
+    with_items:
+    - embedding.service
+
+  - name: Start embedding service
+    systemd:
+      name: '{{item}}'
+      state: started
+      enabled: yes
+      daemon_reload: yes
+    become: yes
+    with_items:
+    - embedding.service
+
+  - name: Wait for embedding service to be ready
+    wait_for:
+      host: "{{ inventory_hostname }}"
+      port: "{{ embedding_serve_port }}"
+      delay: 10
+      timeout: 300

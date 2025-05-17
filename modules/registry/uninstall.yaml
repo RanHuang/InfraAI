@@ -1,0 +1,46 @@
+- name: Uninstall registry
+  hosts: registry
+  vars_files:
+  - vars.yaml
+  vars:
+    enable_uninstall: false
+  tasks:
+  - name: Attention! Uninstall is not supported by default.
+    meta: end_play
+    when: enable_uninstall == false
+
+  - name: Stop registry systemd service
+    systemd:
+      name:  registry
+      enabled: no
+      force: yes
+      state: stopped
+    become: true
+    ignore_errors: yes
+
+  - name: Uninstall registry service
+    file:
+      state: absent
+      path: /lib/systemd/system/{{item}}
+    become: true
+    with_items:
+    - registry.service
+
+  - name: Delete deploy directory for registry
+    file:
+      path: "{{item}}"
+      state: absent
+    with_items:
+    - "{{registry_home}}"
+    - "{{registry_deploy_dir}}"
+    - "{{registry_data_dir}}"
+
+- name: Delete registry host
+  hosts: docker
+  tasks:
+  - name: Delete registry host from /etc/hosts
+    lineinfile:
+      dest: /etc/hosts
+      regex: '.*{{ registry_domain }}.*'
+      state: absent
+    become: true
