@@ -1,0 +1,8 @@
+ollama_deploy_dir: '{{base_deploy_dir}}/ollama'
+ollama_models_dir: '{{data_dirs[-1]}}/models/ollama'
+
+# x86_64
+ollama_pkg_x86_64: ollama-linux-amd64.tgz # v0.7.0
+
+# aarch64
+ollama_pkg_aarch64: ollama-linux-arm64.tgz # v0.7.0

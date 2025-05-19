@@ -1,0 +1,35 @@
+- name: Uninstall Ollama
+  hosts: ollama
+  serial: 1
+  vars:
+    enable_uninstall: false
+  tasks:
+  - name: Attention! Uninstall is not supported by default.
+    meta: end_play
+    when: enable_uninstall == false
+
+  - name: Stop ollama service
+    systemd:
+      name: ollama
+      state: stopped
+      force: yes
+    ignore_errors: true
+    become: true
+
+  - name: Uninstall ollama systemd service
+    systemd:
+      name: ollama
+      state: absent
+      force: yes
+      daemon-reload: yes
+    become: true
+
+  - name: Remove ollama
+    file:
+      path: '{{item}}'
+      state: absent
+    become: true
+    with_items:
+    - /usr/bin/ollama
+    - /usr/lib/ollama
+

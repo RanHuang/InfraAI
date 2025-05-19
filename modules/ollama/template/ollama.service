@@ -1,0 +1,17 @@
+[Unit]
+Description=Ollama Service
+After=network-online.target
+
+[Service]
+User={{ansible_user}}
+
+Environment="PATH=$PATH"
+Environment=OLLAMA_HOST=0.0.0.0:11434
+Environment=OLLAMA_MODELS={{ollama_deploy_dir}}/models
+ExecStart=/usr/bin/ollama serve
+
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

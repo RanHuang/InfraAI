@@ -1,0 +1,29 @@
+- name: Download ollama package
+  hosts: localhost
+  connection: local
+  tags: download
+  vars_files:
+  - vars.yaml
+  tasks:
+  - set_fact:
+      ollama_pkg: "{{ lookup('vars', 'ollama_pkg_x86_64') if ansible_architecture == 'x86_64' else lookup('vars', 'ollama_pkg_aarch64') }}"
+  - debug:
+      msg: "ollama pkg: {{ollama_pkg}}"
+
+  - name: Create download directory
+    file:
+      path: "{{llm_download_dir}}"
+      state: directory
+
+  - name: check if ollama pkg exists
+    stat:
+      path: "{{llm_download_dir}}/{{ollama_pkg}}"
+    register: ollama_pkg_result
+
+  - name: Download package {{ollama_pkg}}
+    get_url:
+      url: '{{download_url}}/{{ollama_pkg}}'
+      dest: '{{llm_download_dir}}'
+      force: no
+      validate_certs: false
+    when: not ollama_pkg_result.stat.exists
