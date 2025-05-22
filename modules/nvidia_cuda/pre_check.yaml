@@ -78,3 +78,18 @@
   - debug:
       msg: "There is no module matched kernel version in /lib/modules"
     failed_when: module_info.rc != 0
+
+  - name: Create blacklist-nouveau.conf
+    file:
+      path: /etc/modprobe.d/blacklist-nouveau.conf
+      state: touch
+    become: true
+  - name: Add blacklist-nouveau.conf
+    lineinfile:
+      path: /etc/modprobe.d/blacklist-nouveau.conf
+      line: '{{item}}'
+      state: present
+    become: true
+    with_items:
+    - blacklist nouveau
+    - options nouveau modeset=0
