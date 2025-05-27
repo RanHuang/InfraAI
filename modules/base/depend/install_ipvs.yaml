@@ -2,17 +2,37 @@
   hosts: base
   tags: install
   become: true
+  environment:
+    PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:/sbin:{{ansible_env.PATH}}'
   tasks:
-  - name: Install ipvsadm ipset for k8s-ipvs
+  - name: Show OS type
+    debug:
+      msg: '{{ansible_distribution}} {{ansible_distribution_version}}'
+    run_once: true
+  # 确定包管理器
+  - name: Check package manager
+    shell: |
+      which dnf ||  which yum || which apt
+    register: pkg_manager
+    failed_when: false
+
+  - name: Install ipvsadm ipset for k8s-ipvs by dnf
+    shell: dnf install {{item}} -y
+    with_items:
+    - ipvsadm
+    - ipset
+    when: "'dnf' in pkg_manager.stdout"
+
+  - name: Install ipvsadm ipset for k8s-ipvs by yum
     shell: yum install {{item}} -y
     with_items:
     - ipvsadm
     - ipset
-    when: ansible_distribution == "CentOS" or ansible_distribution == "RedHat" or ("Kylin" in ansible_distribution)
+    when: "'yum' in pkg_manager.stdout"
 
-  - name: Install ipvsadm ipset for k8s-ipvs
+  - name: Install ipvsadm ipset for k8s-ipvs by apt
     shell: apt -y install ipvsadm ipset --assume-yes
-    when: ansible_distribution == "Debian" or ansible_distribution == "Ubuntu"
+    when: "'apt' in pkg_manager.stdout"
 
   - name: Load ipvs related modules
     shell: |
