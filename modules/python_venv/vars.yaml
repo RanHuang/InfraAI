@@ -1,14 +1,15 @@
 # miniconda
-miniconda3_deploy_dir: "{{base_deploy_dir}}/miniconda3-py312_25.1.1"
+miniconda3_deploy_dir: "{{base_deploy_dir}}/miniconda3-py312_25.3.1"
 miniconda3_home: "{{base_deploy_dir}}/miniconda3"
 conda_bin_dir: "{{miniconda3_home}}/bin"
 
-miniconda_pkg_x86_64: Miniconda3-py312_25.1.1-0-Linux-x86_64.sh
-miniconda_pkg_aarch64: Miniconda3-py312_25.1.1-0-Linux-aarch64.sh
+miniconda_pkg_x86_64: Miniconda3-py312_25.3.1-1-Linux-x86_64.sh
+miniconda_pkg_aarch64: Miniconda3-py312_25.3.1-1-Linux-aarch64.sh
 miniconda_pkg: "{{ lookup('vars', 'miniconda_pkg_x86_64') if ansible_architecture == 'x86_64' else lookup('vars', 'miniconda_pkg_aarch64') }}"
 
 # pip package
-torch_pkg_x86_64: torch-2.5.0-whl-cp312-x86_64.tar.gz
+torch_pkg_x86_64: torch-2.7.0-whl-cp312-x86_64.tar.gz # torch 2.7 for cuda 12.6
+# torch_pkg_x86_64: torch-2.5.0-whl-cp312-x86_64.tar.gz # torch 2.5 for cuda 12.4
 torch_pkg: "{{ lookup('vars', 'torch_pkg_x86_64') if ansible_architecture == 'x86_64' else lookup('vars', 'torch_pkg_aarch64') }}"
 torch_pkg_dir: "{{ torch_pkg | replace('.tar.gz', '') }}"
 

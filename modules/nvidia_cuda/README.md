@@ -1,6 +1,9 @@
 # Cuda (include nvidia driver)
 ```bash
-sudo bash cuda_12.4.1_550.54.15_linux.run --silent --toolkit  --override
+# cuda
+sudo bash cuda_12.6.3_560.35.05_linux.run --silent --override --toolkit
+export PATH='/usr/local/cuda/bin':$PATH
+nvcc --version
 
 ls -alh /usr/local/cuda
 ```
@@ -20,11 +23,6 @@ options nouveau modeset=0
 EOF
 cat /etc/modprobe.d/blacklist-nouveau.conf
 ## 安装驱动
-sudo bash NVIDIA-Linux-x86_64-550.144.03.run -no-x-check -no-nouveau-check -no-opengl-files --silent
+sudo bash NVIDIA-Linux-x86_64-560.35.03.run -no-x-check -no-nouveau-check -no-opengl-files --silent
 nvidia-smi
-
-# cuda
-sudo bash cuda_12.4.1_550.54.15_linux.run --silent --override --toolkit
-export PATH='/usr/local/cuda/bin':$PATH
-nvcc --version
 ```
