@@ -18,7 +18,7 @@
       msg: '{{env_list.stdout_lines}}'
 
   - name: env python3.12 has already been created.
-    meta: end_play
+    meta: end_host
     when: "'python312' in env_list.stdout"
   
   # create env online

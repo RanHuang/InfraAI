@@ -10,9 +10,9 @@
 - name: Install nvidia gpu depend
   import_playbook: install_nvidia_cuda.yaml
 
-# nvidia driver is included in the cuda package
-# - name: Install nvidia gpu driver
-#   import_playbook: install_nvidia_linux.yaml
+nvidia driver is included in the cuda package
+- name: Install nvidia gpu driver
+  import_playbook: install_nvidia_driver.yaml
 
 - name: Do post-check
   import_playbook: post_check.yaml

@@ -1,4 +1,4 @@
-- name: Uninstall k8s gpu
+- name: Uninstall nvidia container runtime
   hosts: gpu
   serial: 1
   vars:
@@ -7,7 +7,7 @@
     containerd_bak_file: config.toml.baseorig
   tasks:
   - name: Attention! Uninstall is not supported by default.
-    meta: end_play
+    meta: end_host
     when: enable_uninstall == false
 
   # Docker

@@ -8,7 +8,12 @@
   import_playbook: backup_docker_daemon.yaml
 
 - name: Install nvidia container runtime
-  import_playbook: install_nvidia_container_runtime.yaml
+  import_playbook: install_nvidia_container_runtime_x86_64.yaml
+  when: ansible_architecture == 'x86_64'
+
+- name: Install nvidia container runtime
+  import_playbook: install_nvidia_container_runtime_aarch64.yaml
+  when: ansible_architecture == 'aarch64'
 
 - name: Configuring NVIDIA Container Toolkit
   import_playbook: configure_nvidia_container_toolkit.yaml

@@ -11,7 +11,7 @@
       path: "{{miniconda3_deploy_dir}}/{{install_state_file}}"
     register: deploy_state
   - name: miniconda3 has already been deployed!
-    meta: end_play
+    meta: end_host
     when: deploy_state.stat.exists == True
 
   - name: Create deploy directory
@@ -51,12 +51,12 @@
       export PATH={{conda_bin_dir}}:$PATH
       conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge/
 
-  - name: conda install -c conda-forge conda-bash-completion
-    shell: |
-      export PATH={{conda_bin_dir}}:$PATH
-      echo 'y' | conda install -c conda-forge conda-bash-completion
-    args:
-      executable: /bin/bash
+  # - name: conda install -c conda-forge conda-bash-completion
+  #   shell: |
+  #     export PATH={{conda_bin_dir}}:$PATH
+  #     echo 'y' | conda install -c conda-forge conda-bash-completion
+  #   args:
+  #     executable: /bin/bash
 
   - name: Mark Miniconda3 has been deployed
     file:

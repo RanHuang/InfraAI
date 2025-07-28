@@ -11,7 +11,7 @@
   - debug:
       msg: "Python 3.x has already been deployed!"
     when: deploy_state.stat.exists == True
-  - meta: end_play
+  - meta: end_host
     when: deploy_state.stat.exists == True
 
   - set_fact:

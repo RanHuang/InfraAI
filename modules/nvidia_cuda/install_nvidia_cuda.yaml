@@ -23,6 +23,11 @@
     debug:
       msg: '{{cuda_info.stdout_lines}}'
     when: not cuda_info.failed
+
+  - name: End host if nvidia CUDA is already installed
+    meta: end_host
+    when: cuda_info.stdout.find("Cuda compiler driver") != -1
+
   - name: Install nvidia CUDA
     block:
     - name: Transport nvidia CUDA package
@@ -34,7 +39,7 @@
       - "{{cuda_pkg}}"
     - name: Install nvidia CUDA
       shell: |
-        bash cuda_12.4.1_550.54.15_linux.run --silent --override --toolkit 
+        bash {{cuda_pkg}} --silent --override --toolkit 
       args:
         chdir: '{{nvidia_deploy_dir}}'
       become: true

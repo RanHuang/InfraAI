@@ -40,7 +40,7 @@
     debug:
       msg: '{{docker_info.stdout_lines}}'
   - name: nvidia container has been configured, skip...
-    meta: end_play
+    meta: end_host
     when: docker_info.stdout.find("nvidia") != -1
 
   - name: Set nvidia container runtime for docker

@@ -6,7 +6,7 @@
     enable_uninstall: false
   tasks:
   - name: Attention! Uninstall is not supported by default.
-    meta: end_play
+    meta: end_host
     when: enable_uninstall == false
 
   - name: Stop registry systemd service

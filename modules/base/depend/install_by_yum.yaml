@@ -14,7 +14,7 @@
     register: pkg_manager
     failed_when: false
   - name: The OS is not in RedHat family or Version <= 7
-    meta: end_play
+    meta: end_host
     when: "'yum' not in pkg_manager.stdout or 'dnf' in pkg_manager.stdout"
 
   - name: Install network basic dependency packages

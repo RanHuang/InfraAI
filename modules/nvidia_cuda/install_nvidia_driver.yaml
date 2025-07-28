@@ -17,6 +17,11 @@
       nvidia-smi
     register: driver_info
     failed_when: False
+
+  - name: End host if nvidia GPU driver is already installed
+    meta: end_host
+    when: driver_info.stdout.find("NVIDIA-SMI") != -1
+
   - name: show nvidia driver info
     debug:
       msg: '{{driver_info.stdout_lines}}'
@@ -32,7 +37,7 @@
       - "{{nvidia_gpu_driver_pkg}}"
     - name: Install nvidia GPU driver
       shell: |
-        bash NVIDIA-Linux-x86_64-550.144.03.run \
+        bash {{nvidia_gpu_driver_pkg}} \
         -no-x-check -no-nouveau-check -no-opengl-files --silent
       args:
         chdir: '{{nvidia_deploy_dir}}'
