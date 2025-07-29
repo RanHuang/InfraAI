@@ -4,11 +4,6 @@
   environment:
     PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:/sbin::{{base_bin_dir}}:{{ansible_env.PATH}}'
   tasks:
-  - name: Nvidia GPU not support on aarch64
-    debug: 
-      msg: 'architecture: {{ansible_architecture}}'
-    failed_when: ansible_architecture == 'aarch64'
-
   # 检测NVIDIA GPU显卡
   - name: Run command to check GPU
     shell:
@@ -64,6 +59,11 @@
       debug:
         msg: '{{kernel_version.stdout_lines}}'
     when: "'dnf' in pkg_manager.stdout or 'yum' in pkg_manager.stdout"
+
+  - name: This driver does not support kernels older than Linux 4.15!
+    debug:
+      msg: 'Please upgrade your kernel to 4.15 or later. Current kernel version is {{ansible_kernel}}'
+    failed_when: ansible_kernel is version('4.15', '<')
 
   - name: check modules about kernel version
     shell: |
