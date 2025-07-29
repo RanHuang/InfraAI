@@ -1,12 +1,12 @@
 nvidia_deploy_dir: '{{base_deploy_dir}}/nvidia'
 
-# cuda 12.8
+# cuda 12.8 # Linux Kernel >= 4.15
 cuda_pkg_x86_64: cuda_12.8.1_570.124.06_linux.run
 nvidia_gpu_driver_pkg_x86_64: NVIDIA-Linux-x86_64-570.172.08.run
 cuda_pkg_aarch64: cuda_12.8.1_570.124.06_linux_sbsa.run
 nvidia_gpu_driver_pkg_aarch64: NVIDIA-Linux-aarch64-570.172.08.run
 
-# cuda 12.6
+# cuda 12.6 # Linux Kernel >= 4.15
 # cuda_pkg_x86_64: cuda_12.6.3_560.35.05_linux.run
 # nvidia_gpu_driver_pkg_x86_64: NVIDIA-Linux-x86_64-560.35.03.run
 # cuda_pkg_aarch64: cuda_12.6.3_560.35.05_linux_sbsa.run

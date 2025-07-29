@@ -26,3 +26,12 @@ cat /etc/modprobe.d/blacklist-nouveau.conf
 sudo bash NVIDIA-Linux-x86_64-560.35.03.run -no-x-check -no-nouveau-check -no-opengl-files --silent
 nvidia-smi
 ```
+# FAQ
+## This driver does not support kernels older than Linux 4.15!
+```json
+In file included from /tmp/selfgz26790/NVIDIA-Linux-x86_64-560.35.03/kernel-open/nvidia/nvlink_linux.c:30:0:
+/tmp/selfgz26790/NVIDIA-Linux-x86_64-560.35.03/kernel-open/common/inc/nv-linux.h:64:2: error: #error "This driver does not support kernels older than Linux 4.15!"
+ #error "This driver does not support kernels older than Linux 4.15!"
+```
+* cuda version >= 12.6 的安装包不支持 kernel < 4.15
+* CentOS 7(Kernel 3.10) 需安装 cuda 12.4 的驱动包

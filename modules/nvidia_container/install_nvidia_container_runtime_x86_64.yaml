@@ -55,10 +55,10 @@
       shell: |
         set -eu
         yum -y localinstall \
-        libnvidia-container1-1.15.0-1.x86_64.rpm \
-        libnvidia-container-tools-1.15.0-1.x86_64.rpm \
-        nvidia-container-toolkit-1.15.0-1.x86_64.rpm \
-        nvidia-container-toolkit-base-1.15.0-1.x86_64.rpm
+        libnvidia-container1-1.17.8-1.x86_64.rpm \
+        libnvidia-container-tools-1.17.8-1.x86_64.rpm \
+        nvidia-container-toolkit-1.17.8-1.x86_64.rpm \
+        nvidia-container-toolkit-base-1.17.8-1.x86_64.rpm
       become: true
       args:
         chdir: '{{nvidia_deploy_dir}}'
@@ -77,10 +77,10 @@
       shell: |
         set -eu
         dnf -y localinstall \
-        libnvidia-container1-1.15.0-1.x86_64.rpm \
-        libnvidia-container-tools-1.15.0-1.x86_64.rpm \
-        nvidia-container-toolkit-1.15.0-1.x86_64.rpm \
-        nvidia-container-toolkit-base-1.15.0-1.x86_64.rpm
+        libnvidia-container1-1.17.8-1.x86_64.rpm \
+        libnvidia-container-tools-1.17.8-1.x86_64.rpm \
+        nvidia-container-toolkit-1.17.8-1.x86_64.rpm \
+        nvidia-container-toolkit-base-1.17.8-1.x86_64.rpm
       become: true
       args:
         chdir: '{{nvidia_deploy_dir}}'
