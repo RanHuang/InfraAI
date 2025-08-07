@@ -1,2 +1,4 @@
-vllm_pkg: vllm-openai-v0.9.0.tar.zst
-vllm_image: vllm/vllm-openai:v0.9.0
+vllm_pkg_x86_64: vllm-openai-v0.10.0-amd64.tar.zst
+vllm_pkg_aarch64: vllm-openai-v0.10.0-arm64.tar.zst
+vllm_pkg: '{{ vllm_pkg_x86_64 if ansible_architecture == "x86_64" else vllm_pkg_aarch64 }}'
+vllm_image: vllm/vllm-openai:v0.10.0

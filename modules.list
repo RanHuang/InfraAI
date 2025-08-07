@@ -9,5 +9,6 @@ nvidia_container
 vllm
 #qdrant
 #embedding
+#reranker
 #llm-single
 #ollama

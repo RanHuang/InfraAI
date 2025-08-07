@@ -21,7 +21,7 @@
 
   - name: Transport miniconda3 install package
     copy:
-      src: "{{llm_download_dir}}/{{item}}"
+      src: "{{download_dir}}/{{item}}"
       dest: "{{base_tmp_dir}}"
     with_items:
     - "{{miniconda_pkg}}"

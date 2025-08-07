@@ -1,6 +1,6 @@
 embedding_deploy_dir: '{{ base_deploy_dir }}/embedding'
 
-vllm_image: vllm/vllm-openai:v0.9.0
+vllm_image: vllm/vllm-openai:v0.10.0
 embedding_serve_port: 8080
 model_name: Qwen3-Embedding-4B
 # model_name: bge-m3

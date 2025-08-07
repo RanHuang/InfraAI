@@ -10,8 +10,5 @@
 # - name: conda create env python3.12
 #   import_playbook: create_env_python3.yaml
 
-# - name: install torch torchvison to virtual env python3.12
-#   import_playbook: pip_install_torch.yaml
-
 - name: Post check
   import_playbook: post_check.yaml

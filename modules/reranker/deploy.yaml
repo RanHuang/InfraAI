@@ -1,0 +1,11 @@
+- name: Download package
+  import_playbook: download.yaml
+
+- name: Deploy model package
+  import_playbook: install_model.yaml
+
+- name: Install reranker model
+  import_playbook: install_reranker.yaml
+
+- name: Do Post Check
+  import_playbook: post_check.yaml

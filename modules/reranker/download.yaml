@@ -1,0 +1,23 @@
+- name: Download reranker models package
+  hosts: localhost
+  connection: local
+  tags: download
+  vars_files:
+  - vars.yaml
+  tasks:
+  - debug:
+      msg: "model pkg: {{model_pkg}}"
+
+  - name: Check whether model pkg exists
+    stat:
+      path: "{{llm_download_dir}}/{{model_pkg}}"
+    register: model_pkg_stat
+  - name: Download reranker model package
+    get_url:
+      url: '{{download_url}}/{{item}}'
+      dest: '{{llm_download_dir}}'
+      force: no
+      validate_certs: false
+    with_items:
+    - "{{model_pkg}}"
+    when: not model_pkg_stat.stat.exists

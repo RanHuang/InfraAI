@@ -20,9 +20,9 @@
   # Debian - apt
   - name: Install nvidia container for Debian family OS
     block:
-    - name: Transport nvidia dep package
+    - name: Transport nvidia dep package x86_64
       unarchive:
-        src: "{{llm_download_dir}}/{{item}}"
+        src: "{{download_dir}}/{{item}}"
         dest: "{{nvidia_deploy_dir}}"
         extra_opts: [--strip-components=1]
       with_items:
@@ -45,7 +45,7 @@
     block:
     - name: Transport nvidia container rpm package
       unarchive:
-        src: "{{llm_download_dir}}/{{item}}"
+        src: "{{download_dir}}/{{item}}"
         dest: "{{nvidia_deploy_dir}}"
         extra_opts: [--strip-components=1]
         remote_src: false
@@ -68,11 +68,11 @@
     block:
     - name: Transport nvidia container rpm package
       unarchive:
-        src: "{{llm_download_dir}}/{{item}}"
+        src: "{{download_dir}}/{{item}}"
         dest: "{{nvidia_deploy_dir}}"
         extra_opts: [--strip-components=1]
       with_items:
-      - "{{nvidia_container_rpm_pkg}"
+      - "{{nvidia_container_rpm_pkg}}"
     - name: Install nvidia container rpm packages using dnf
       shell: |
         set -eu

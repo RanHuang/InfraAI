@@ -31,9 +31,11 @@
 
   - name: Install libncurses5 (for mysql cli)
     shell: apt install libncurses5 --assume-yes
+    failed_when: false
 
   - name: Install libaio (for mysqld)
     shell: apt install libaio1 --assume-yes --allow-downgrades
+    failed_when: false
 
   - name: Install libnuma-dev (for mysqld)
     shell: apt install libnuma-dev --assume-yes

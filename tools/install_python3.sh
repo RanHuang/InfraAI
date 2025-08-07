@@ -15,7 +15,14 @@ NOTICE "CPU Archicture: $ARCH"
 
 mkdir -pv $DEPLOY_ROOT/packages
 
-python_pkg_name="python-3.11.11-manylinux_2_28-x86_64.tar.gz"
+if [ $ARCH == "x86_64" ]; then
+  python_pkg_name="python-3.12.11-manylinux_2_28-x86_64.tar.gz"
+elif [ $ARCH == "aarch64" ]; then
+  python_pkg_name="python-3.12.11-manylinux_2_28-aarch64.tar.gz"
+else
+    ERROR "Unsupported arch $ARCH"
+    exit 1
+fi
 
 python_dir=${python_pkg_name//.tar.gz/} && echo $python_dir
 
@@ -28,7 +35,7 @@ if [ ! -d "$PYTHON_HOME" ] && [ ! -L "$PYTHON_HOME" ];then
   tar -zxf $DEPLOY_ROOT/packages/${python_pkg_name} -C $INFRA_BASE_DIR/
   cd $INFRA_BASE_DIR
   ln -sf $python_dir python3
-  ln -sf $python_dir/ python3.11
+  ln -sf $python_dir/ python3.12
 fi
 
 INFO "Python3 install done!"

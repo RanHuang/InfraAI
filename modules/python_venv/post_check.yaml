@@ -20,8 +20,8 @@
 
   - name: set pip index url of aliyun
     shell: |
-      {{miniconda3_home}}/envs/base/bin/pip config set global.index-url https://mirrors.ivolces.com/pypi/simple 
-      {{miniconda3_home}}/envs/base/bin/pip config set install.trusted-host mirrors.ivolces.com
+      {{miniconda3_home}}/bin/pip config set global.index-url https://mirrors.ivolces.com/pypi/simple 
+      {{miniconda3_home}}/bin/pip config set install.trusted-host mirrors.ivolces.com
     args:
       executable: /bin/bash
 

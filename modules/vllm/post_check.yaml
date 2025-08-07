@@ -15,7 +15,7 @@
       msg: "vllm image is not loaded"
     when: "'vllm-openai' not in vllm_image_list.stdout"
 
- - name: Show vllm image
+  - name: Show vllm image
     debug:
       msg: "{{item}}"
     with_items:

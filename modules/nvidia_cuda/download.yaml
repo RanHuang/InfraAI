@@ -10,12 +10,12 @@
   
   - name: Check whether driver pkg exists
     stat:
-      path: "{{llm_download_dir}}/{{nvidia_gpu_driver_pkg}}"
+      path: "{{download_dir}}/{{nvidia_gpu_driver_pkg}}"
     register: driver_pkg_result
   - name: Download nvidia driver package
     get_url:
       url: '{{download_url}}/{{item}}'
-      dest: '{{llm_download_dir}}'
+      dest: '{{download_dir}}'
       force: no
       validate_certs: false
     with_items:
@@ -27,13 +27,13 @@
 
   - name: check if cuda pkg exists
     stat:
-      path: "{{llm_download_dir}}/{{cuda_pkg}}"
+      path: "{{download_dir}}/{{cuda_pkg}}"
     register: cuda_pkg_result
 
   - name: Download cuda package
     get_url:
       url: '{{download_url}}/{{item}}'
-      dest: '{{llm_download_dir}}'
+      dest: '{{download_dir}}'
       force: no
       validate_certs: false
     with_items:

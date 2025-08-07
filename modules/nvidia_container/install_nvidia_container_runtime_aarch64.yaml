@@ -20,7 +20,7 @@
   # Debian - apt
   - name: Install nvidia container for Debian family OS
     block:
-    - name: Transport nvidia dep package
+    - name: Transport nvidia dep package aarch64
       unarchive:
         src: "{{llm_download_dir}}/{{item}}"
         dest: "{{nvidia_deploy_dir}}"

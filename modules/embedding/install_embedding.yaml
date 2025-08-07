@@ -1,5 +1,5 @@
 - name: Install embedding model
-  hosts: gpu
+  hosts: gpu[-1]
   tags: install
   vars_files:
   - vars.yaml

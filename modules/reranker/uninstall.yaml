@@ -1,0 +1,35 @@
+- name: Uninstall Reranker Model
+  hosts: gpu
+  vars:
+    enable_uninstall: false
+  vars_files:
+  - vars.yaml
+  tasks:
+  - name: Attention! Uninstall is not supported by default.
+    meta: end_host
+    when: enable_uninstall == false
+
+  - name: Stop and disable systemd service
+    systemd:
+      name: '{{item}}'
+      enabled: no
+      state: stopped
+    ignore_errors: yes
+    become: true
+    with_items:
+    - reranker.service
+  
+  - name: Delete systemd service file
+    file:
+      path: /lib/systemd/system/{{item}}
+      state: absent
+    become: true
+    with_items:
+    - reranker.service
+
+  - name: Delete reranker deploy directory
+    file:
+      path: "{{item}}"
+      state: absent
+    with_items:
+    - '{{reranker_deploy_dir}}'

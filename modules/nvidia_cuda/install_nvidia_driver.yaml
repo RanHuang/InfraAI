@@ -30,7 +30,7 @@
     block:
     - name: Transport nvidia GPU driver package.
       copy:
-        src: "{{llm_download_dir}}/{{item}}"
+        src: "{{download_dir}}/{{item}}"
         dest: "{{nvidia_deploy_dir}}/"
         mode: '0755'
       with_items:

@@ -1,0 +1,44 @@
+- name: Install reranker model
+  hosts: gpu[-1]
+  tags: install
+  vars_files:
+  - vars.yaml
+  tasks:
+  - name: Create reranker model deploy directory
+    file:
+      path: "{{ reranker_deploy_dir }}"
+      state: directory
+      mode: 0755
+  
+  - name: Upload reranker deploy scripts
+    template:
+      src: template/{{ item }}
+      dest: "{{ reranker_deploy_dir }}"
+      mode: 0755
+    with_items:
+    - start.sh
+
+  - name: Upload reranker systemd service file
+    template:
+      src: template/{{ item }}
+      dest: /lib/systemd/system/{{item}}
+    become: yes
+    with_items:
+    - reranker.service
+
+  - name: Start reranker service
+    systemd:
+      name: '{{item}}'
+      state: started
+      enabled: yes
+      daemon_reload: yes
+    become: yes
+    with_items:
+    - reranker.service
+
+  - name: Wait for reranker service to be ready
+    wait_for:
+      host: "{{ inventory_hostname }}"
+      port: "{{ reranker_serve_port }}"
+      delay: 10
+      timeout: 300

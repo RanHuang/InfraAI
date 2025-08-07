@@ -32,7 +32,7 @@
     block:
     - name: Transport nvidia CUDA package
       copy:
-        src: "{{llm_download_dir}}/{{item}}"
+        src: "{{download_dir}}/{{item}}"
         dest: "{{nvidia_deploy_dir}}/{{cuda_pkg}}"
         mode: '0755'
       with_items:

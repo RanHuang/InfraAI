@@ -1,0 +1,10 @@
+reranker_deploy_dir: '{{ base_deploy_dir }}/reranker'
+
+vllm_image: vllm/vllm-openai:v0.10.0
+reranker_serve_port: 8280
+
+model_name: Qwen/Qwen3-Reranker-4B
+
+model_pkg: "{{ model_name }}.tar.gz"
+
+models_dir: '{{ data_dirs[-1] }}/models'

@@ -8,19 +8,19 @@
   tasks:
   - name: Check whether pkg exists
     stat:
-      path: "{{llm_download_dir}}/{{vllm_pkg}}"
+      path: "{{download_dir}}/{{vllm_pkg}}"
     register: vllm_pkg_stat
   - name: Transfer llm package to gpu node
     block:
     - name: Create llm package download directory
       file:
-        path: "{{ llm_download_dir }}"
+        path: "{{ download_dir }}"
         state: directory
         mode: 0755
     - name: Transfer llm package
       copy:
-        src: "{{ llm_download_dir }}/{{ item }}"
-        dest: "{{ llm_download_dir }}"
+        src: "{{ download_dir }}/{{ item }}"
+        dest: "{{ download_dir }}"
       with_items:
       - "{{ vllm_pkg }}"
     when: not vllm_pkg_stat.stat.exists
@@ -29,6 +29,6 @@
     shell: |
       zstd -d -c {{item}} | docker load
     args:
-      chdir: "{{llm_download_dir}}"
+      chdir: "{{download_dir}}"
     with_items:
     - "{{vllm_pkg}}"
