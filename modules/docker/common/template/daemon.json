@@ -2,6 +2,7 @@
 {% if cgroups_version.stdout == "cgroup2fs" %}
   "default-cgroupns-mode": "host",
 {% endif %}
+  "bip": "172.17.0.1/16",
   "storage-driver": "overlay2",
   "icc": true,
   "iptables": true,
@@ -33,5 +34,9 @@
       "Hard": 655350,
       "Soft": 655350
     }
-  }
+  },
+  "ipv6": true,
+  "ip6tables": true,
+  "fixed-cidr-v6": "fd7b:e047:85ed:fffe::/64",
+  "experimental": true
 }
