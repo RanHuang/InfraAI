@@ -3,10 +3,10 @@ base
 docker
 registry
 #python_base
-python_venv
-nvidia_cuda
+python_conda
 nvidia_container
-vllm
+nvidia_cuda
+#vllm
 #qdrant
 #embedding
 #reranker

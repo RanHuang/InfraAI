@@ -22,9 +22,9 @@
     when: "'python312' in env_list.stdout"
   
   # create env online
-  - name: conda create -n python312 python=3.12
+  - name: conda create -n python312 python=3.12.11
     shell: |
-      echo -e 'y\n' | conda create -n python312 python=3.12
+      echo -e 'y\n' | conda create -n python312 python=3.12.11
     register: create_info
     args:
       executable: /bin/bash

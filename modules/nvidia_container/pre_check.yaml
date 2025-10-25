@@ -1,5 +1,5 @@
 - name: Pre check before install nvidia container runtime
-  hosts: base
+  hosts: gpu
   tags: install
   environment:
     PATH: '/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/bin:/sbin::{{base_bin_dir}}:{{ansible_env.PATH}}'

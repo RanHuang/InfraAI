@@ -37,10 +37,10 @@
       group: "{{ansible_user}}"
       mode: '0755'
   # 确保数据目录的属组为部署账户
-  - name: Ensure the group and owner of data directory
-    file:
-      path: "{{item}}"
-      state: directory
-      owner: "{{ansible_user}}"
-      group: "{{ansible_user}}"
-    with_items: "{{data_dirs}}"
+  # - name: Ensure the group and owner of data directory
+  #   file:
+  #     path: "{{item}}"
+  #     state: directory
+  #     owner: "{{ansible_user}}"
+  #     group: "{{ansible_user}}"
+  #   with_items: "{{data_dirs}}"

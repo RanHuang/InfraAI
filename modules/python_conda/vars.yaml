@@ -3,7 +3,7 @@ miniconda3_deploy_dir: "{{base_deploy_dir}}/miniconda3-py312_25.3.1"
 miniconda3_home: "{{base_deploy_dir}}/miniconda3"
 conda_bin_dir: "{{miniconda3_home}}/bin"
 
-miniconda_pkg_x86_64: Miniconda3-py312_25.5.1-1-Linux-x86_64.sh
+miniconda_pkg_x86_64: Miniconda3-py312_25.5.1-1-Linux-x86_64.sh # Python 3.12.11
 miniconda_pkg_aarch64: Miniconda3-py312_25.5.1-1-Linux-aarch64.sh
 miniconda_pkg: "{{ lookup('vars', 'miniconda_pkg_x86_64') if ansible_architecture == 'x86_64' else lookup('vars', 'miniconda_pkg_aarch64') }}"
 

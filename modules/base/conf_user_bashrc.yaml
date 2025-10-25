@@ -54,7 +54,7 @@
       insertafter: EOF
       line: "{{item}}"
     with_items:
-    - "# Added by AutoDeploy"
+    - "# Added by InfraAI"
     - '. "$HOME/.bashrc"'
     - '. "$HOME/.bash_system_info"'
   

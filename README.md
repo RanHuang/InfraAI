@@ -53,8 +53,8 @@ bash install.sh
 export PATH=/opt/infra/python3/usr/bin:$PATH
 ansible --version
 ```
-2. python_venv: 部署miniconda3，默认创建一个Python3.12虚拟环境并且安装适配Cuda版本的Pytorch；用于机器学习开发创建Python虚拟环境
-3. python_base和python_venv不能同时部署，否则向~/.bashrc中添加的Python环境变量可能会导致Conda环境默认无法识别
+2. python_conda: 部署miniconda3，默认创建一个Python3.12虚拟环境并且安装适配Cuda版本的Pytorch；用于机器学习开发创建Python虚拟环境
+3. python_base和python_conda不能同时部署，否则向~/.bashrc中添加的Python环境变量可能会导致Conda环境默认无法识别
 
 ## 组件清单
 | 组件名称 | 组件说明 | 组件版本 | 下载地址 |
