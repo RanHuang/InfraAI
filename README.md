@@ -57,12 +57,13 @@ ansible --version
 3. python_base和python_conda不能同时部署，否则向~/.bashrc中添加的Python环境变量可能会导致Conda环境默认无法识别
 
 ## 组件清单
-| 组件名称 | 组件说明 | 组件版本 | 下载地址 |
-| --- | --- | --- | --- |
-| Ansible | 自动化部署工具 | 2.16 | https://github.com/ansible/ansible |
-| Python | Python解释器 | 3.12.11 | https://github.com/niess/python-appimage |
-| Registry | Docker私有仓库 | 3.0.0 | https://github.com/distribution/distribution |
-| Docker | Docker容器引擎 | 25.0.5| [Install Docker Engine from binaries](https://docs.docker.com/engine/install/binaries/#install-daemon-and-client-binaries-on-linux) |
-| VLLM | vllm镜像 | v0.10.0 | https://github.com/vllm-project/vllm |
-| ollama | 本地化大模型推理引擎 | v0.11.3 | https://github.com/ollama/ollama |
-| Miniconda3 | 轻量级Python环境管理工具 | py312 | https://repo.anaconda.com/miniconda/ |
+| 组件名称 | 组件说明 | 组件版本 | 下载地址 | 说明文档 |
+| --- | --- | --- | --- | --- |
+| Ansible | 自动化部署工具 | 2.16 | https://github.com/ansible/ansible | |
+| Python | Python解释器 | 3.12.11 | https://github.com/niess/python-appimage | |
+| Registry | Docker私有仓库 | 3.0.0 | https://github.com/distribution/distribution | |
+| Docker | Docker容器引擎 | 25.0.5| [Install Docker Engine from binaries](https://docs.docker.com/engine/install/binaries/#install-daemon-and-client-binaries-on-linux) | |
+| Miniconda3 | 轻量级Python环境管理工具 | py312 | https://repo.anaconda.com/miniconda/ | |
+| Qdrant | 向量数据库 | v1.16.2 | https://github.com/qdrant/qdrant/releases | https://qdrant.tech/documentation/guides/installation/ |
+| VLLM | vllm镜像 | v0.10.0 | https://github.com/vllm-project/vllm | |
+| ollama | 本地化大模型推理引擎 | v0.11.3 | https://github.com/ollama/ollama | |
