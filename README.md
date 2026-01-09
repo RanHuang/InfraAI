@@ -1,8 +1,22 @@
 # InfraAI
 
-## 介绍
-1. 本项目用于在Linux系统上自动部署Docker、Nvidia GPU驱动、Miniconda、MachingLearning开发环境等基础设施
-2. 本项目使用Ansible作为自动化部署工具，结合shell和Python脚本实现基础组件的自动化部署
+## 项目概述
+InfraAI是一个专注于AI/ML基础设施自动化部署的工具集，旨在降低Linux系统上AI基础设施部署的复杂度，让开发者能够更专注于AI模型和应用的开发，而不是基础设施的维护工作。项目采用模块化设计，支持按需选择部署组件，帮助用户快速构建完整的机器学习和深度学习开发环境。
+
+## 核心功能与优势
+### 🛠️ 自动化部署
+- 使用Ansible作为核心自动化工具，结合Shell和Python脚本实现组件的一键部署
+- 模块化架构支持灵活选择需要部署的组件
+- 自动化下载、配置和安装全流程管理
+### 📦 支持的组件
+- 基础系统组件 ：系统配置优化、依赖安装
+- 容器化技术 ：Docker容器引擎、Containerd
+- GPU支持 ：Nvidia GPU驱动、CUDA、GPU容器运行时
+- Python环境 ：基础Python 3.12、Miniconda3虚拟环境
+- 模型服务 ：VLLM、Ollama、LLM-single
+- 向量数据库 ：Qdrant
+- 嵌入与重排 ：Embedding服务、Reranker服务
+- 私有仓库 ：Docker Registry
 
 ## 使用说明
 ### 前置条件
