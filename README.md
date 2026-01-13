@@ -13,9 +13,10 @@ InfraAI是一个专注于AI/ML基础设施自动化部署的工具集，旨在�
 - 容器化技术 ：Docker容器引擎、Containerd
 - GPU支持 ：Nvidia GPU驱动、CUDA、GPU容器运行时
 - Python环境 ：基础Python 3.12、Miniconda3虚拟环境
-- 模型服务 ：VLLM、Ollama、LLM-single
+- 模型推理引擎：VLLM、Ollama
+- 模型服务 ：LLM
+- 嵌入与重排 ：Embedding、Reranker
 - 向量数据库 ：Qdrant
-- 嵌入与重排 ：Embedding服务、Reranker服务
 - 私有仓库 ：Docker Registry
 
 ## 使用说明
@@ -73,11 +74,14 @@ ansible --version
 ## 组件清单
 | 组件名称 | 组件说明 | 组件版本 | 下载地址 | 说明文档 |
 | --- | --- | --- | --- | --- |
-| Ansible | 自动化部署工具 | 2.16 | https://github.com/ansible/ansible | |
+| Ansible | 自动化部署工具 | 2.18.7 | https://github.com/ansible/ansible | |
 | Python | Python解释器 | 3.12.11 | https://github.com/niess/python-appimage | |
 | Registry | Docker私有仓库 | 3.0.0 | https://github.com/distribution/distribution | |
 | Docker | Docker容器引擎 | 25.0.5| [Install Docker Engine from binaries](https://docs.docker.com/engine/install/binaries/#install-daemon-and-client-binaries-on-linux) | |
+| CUDA | Nvidia GPU驱动、CUDA库 | 12.8.1 | https://developer.nvidia.com/cuda-downloads | |
+| Nvidia Container Toolkit | Nvidia GPU容器运行时 | 1.17.8| https://github.com/NVIDIA/nvidia-container-toolkit/releases | |
 | Miniconda3 | 轻量级Python环境管理工具 | py312 | https://repo.anaconda.com/miniconda/ | |
-| Qdrant | 向量数据库 | v1.16.2 | https://github.com/qdrant/qdrant/releases | https://qdrant.tech/documentation/guides/installation/ |
+| Qdrant | 向量数据库 | v1.16.2 | https://github.com/qdrant/qdrant/releases | https://qdrant.tech/documentation/guides/installation/ | |
 | VLLM | vllm镜像 | v0.10.0 | https://github.com/vllm-project/vllm/releases | |
+| LLM | 单卡部署的推理、嵌入、排序 大模型| Qwen3-4B、Qwen3-Embedding-4B、Qwen3-Reranker-4B | https://www.modelscope.cn/organization/Qwen | |
 | ollama | 本地化大模型推理引擎 | v0.11.3 | https://github.com/ollama/ollama/releases | |
