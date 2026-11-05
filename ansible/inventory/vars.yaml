@@ -3,7 +3,10 @@ all:
   data_dirs:
   - /data00
   download_dir: /data00/download
-  download_url: https://dev.tos-cn-beijing.ivolces.com
+  download_url: https://auto-deploy.tos-cn-beijing.ivolces.com/infra
   base_deploy_dir: /opt/infra
   base_bin_dir: '{{base_deploy_dir}}/bin'
   ansible_port: 22
+  caddy_http_port: 80
+  caddy_https_port: 443
+  caddy_tls_enabled: false

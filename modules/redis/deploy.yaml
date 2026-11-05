@@ -1,0 +1,11 @@
+- name: Download the pinned Redis archive
+  import_playbook: download.yaml
+
+- name: Validate the Redis target
+  import_playbook: pre_check.yaml
+
+- name: Install Redis
+  import_playbook: install.yaml
+
+- name: Verify Redis
+  import_playbook: post_check.yaml

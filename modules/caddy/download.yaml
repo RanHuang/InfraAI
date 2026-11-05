@@ -1,0 +1,28 @@
+- name: Download the pinned Caddy image archive
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tags: [download]
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require at least one Caddy node
+      ansible.builtin.assert:
+        that:
+          - groups.get('caddy', []) | length >= 1
+        fail_msg: Caddy requires at least one configured node
+        quiet: true
+
+    - name: Create artifact directory
+      ansible.builtin.file:
+        path: "{{ download_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download and verify the Caddy image archive
+      ansible.builtin.get_url:
+        url: "{{ download_url }}/{{ caddy_pkg }}"
+        dest: "{{ download_dir }}/{{ caddy_pkg }}"
+        checksum: "sha256:{{ caddy_sha256 }}"
+        validate_certs: true
+        mode: "0644"

@@ -1,0 +1,17 @@
+# Generic single-node Caddy entrypoint.
+caddy_version: "2.10.2"
+caddy_pkg: caddy-image-x86_64-2.10.2.tar.gz
+caddy_sha256: "fa564cf4a4e84c3198ed6abfb2fbabd099ee53330a161d291029d90da6ea4ddd"
+caddy_image: "caddy:2.10.2"
+
+caddy_entry_http_port: "{{ caddy_http_port | default(80) }}"
+caddy_entry_https_port: "{{ caddy_https_port | default(443) }}"
+caddy_entry_tls_enabled: "{{ caddy_tls_enabled | default(false) }}"
+
+caddy_home: "{{ base_deploy_dir }}/caddy"
+caddy_sites_dir: "{{ caddy_home }}/sites.d"
+caddy_cache_dir: "{{ base_tmp_dir | default(base_deploy_dir ~ '/tmp') }}/caddy"
+caddy_data_dir: "{{ data_dirs[0] }}/caddy/data"
+caddy_config_dir: "{{ data_dirs[0] }}/caddy/config"
+caddy_container: caddy
+caddy_unit: caddy.service

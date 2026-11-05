@@ -1,0 +1,22 @@
+[Unit]
+Description=ClickHouse single-node service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ user }}
+Group={{ user }}
+WorkingDirectory={{ home }}
+ExecStart="{{ home }}/clickhouse" server --config-file "{{ config_file }}"
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=300
+TimeoutStopSec=120
+LimitCORE=0
+LimitNOFILE=500000
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

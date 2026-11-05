@@ -1,0 +1,25 @@
+[Unit]
+Description={{ service_name }}
+Wants=docker.service{% for dep in dependencies %} {{ dep }}{% endfor %}
+After=docker.service network-online.target{% for dep in dependencies %} {{ dep }}{% endfor %}
+{% if dependencies %}
+PartOf={{ dependencies | join(' ') }}
+{% endif %}
+
+[Service]
+Type=simple
+User=root
+ExecStartPre=-{{ docker_bin }} rm -f {{ container_name }}
+ExecStartPre=/usr/bin/python3 {{ runtime_home }}/runtime.py wait application-dependencies
+ExecStart={{ start_script }}
+ExecStop={{ docker_bin }} stop --time 30 {{ container_name }}
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=360
+TimeoutStopSec=45
+LimitNOFILE=65535
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

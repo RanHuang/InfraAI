@@ -1,0 +1,154 @@
+- name: Install the generic Caddy entrypoint
+  hosts: caddy
+  become: true
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  handlers:
+    - name: Restart Caddy service
+      ansible.builtin.systemd_service:
+        name: "{{ caddy_unit }}"
+        state: restarted
+        daemon_reload: true
+      when: caddy_was_active.stdout | default('') == 'active'
+  tasks:
+    - name: Inspect the existing Caddy unit
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ caddy_unit }}"]
+      register: caddy_was_active
+      changed_when: false
+      failed_when: false
+
+    - name: Create Caddy directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ caddy_home }}", mode: "0700" }
+        - { path: "{{ caddy_sites_dir }}", mode: "0755" }
+        - { path: "{{ caddy_cache_dir }}", mode: "0700" }
+        - { path: "{{ caddy_data_dir }}", mode: "0700" }
+        - { path: "{{ caddy_config_dir }}", mode: "0700" }
+
+    - name: Ensure the sites import glob always matches a file
+      ansible.builtin.copy:
+        content: "# Site snippets are managed by individual components.\n"
+        dest: "{{ caddy_sites_dir }}/00-empty.caddy"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Detect the Docker binary
+      ansible.builtin.command:
+        argv: [sh, -c, "command -v docker"]
+      changed_when: false
+      register: caddy_docker_lookup
+
+    - name: Record the Docker binary path
+      ansible.builtin.set_fact:
+        caddy_docker_bin: "{{ caddy_docker_lookup.stdout | trim | default('/usr/bin/docker', true) }}"
+
+    - name: Inspect the Caddy image
+      ansible.builtin.command:
+        argv: [docker, image, inspect, "{{ caddy_image }}"]
+      register: caddy_image_check
+      changed_when: false
+      failed_when: false
+
+    - name: Transfer the Caddy image archive
+      ansible.builtin.copy:
+        src: "{{ download_dir }}/{{ caddy_pkg }}"
+        dest: "{{ caddy_cache_dir }}/{{ caddy_pkg }}"
+        mode: "0600"
+      when: caddy_image_check.rc != 0
+
+    - name: Load the Caddy image
+      ansible.builtin.command:
+        argv:
+          - docker
+          - load
+          - --input
+          - "{{ caddy_cache_dir }}/{{ caddy_pkg }}"
+      when: caddy_image_check.rc != 0
+
+    - name: Verify the Caddy image after loading
+      ansible.builtin.command:
+        argv: [docker, image, inspect, "{{ caddy_image }}"]
+      changed_when: false
+
+    - name: Render the Caddyfile
+      ansible.builtin.template:
+        src: template/Caddyfile.j2
+        dest: "{{ caddy_home }}/Caddyfile"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        http_port: "{{ caddy_entry_http_port }}"
+        https_port: "{{ caddy_entry_https_port }}"
+        tls_enabled: "{{ caddy_entry_tls_enabled }}"
+        sites_dir: /etc/caddy/sites.d
+      notify: Restart Caddy service
+
+    - name: Render the Caddy start script
+      ansible.builtin.template:
+        src: template/start.sh.j2
+        dest: "{{ caddy_home }}/start.sh"
+        owner: root
+        group: root
+        mode: "0700"
+      vars:
+        docker_bin: "{{ caddy_docker_bin }}"
+        container: "{{ caddy_container }}"
+        home: "{{ caddy_home }}"
+        sites_dir: "{{ caddy_sites_dir }}"
+        data_dir: "{{ caddy_data_dir }}"
+        config_dir: "{{ caddy_config_dir }}"
+        image: "{{ caddy_image }}"
+      notify: Restart Caddy service
+
+    - name: Render the Caddy systemd unit
+      ansible.builtin.template:
+        src: template/caddy.service.j2
+        dest: "/etc/systemd/system/{{ caddy_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        docker_bin: "{{ caddy_docker_bin }}"
+        container: "{{ caddy_container }}"
+        home: "{{ caddy_home }}"
+      notify: Restart Caddy service
+
+    - name: Validate the Caddyfile with the offline image
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - --pull=never
+          - --network
+          - host
+          - -v
+          - "{{ caddy_home }}/Caddyfile:/etc/caddy/Caddyfile:ro"
+          - -v
+          - "{{ caddy_sites_dir }}:/etc/caddy/sites.d:ro"
+          - --entrypoint
+          - caddy
+          - "{{ caddy_image }}"
+          - validate
+          - --config
+          - /etc/caddy/Caddyfile
+          - --adapter
+          - caddyfile
+      changed_when: false
+
+    - name: Start Caddy
+      ansible.builtin.systemd_service:
+        name: "{{ caddy_unit }}"
+        enabled: true
+        state: started
+        daemon_reload: true

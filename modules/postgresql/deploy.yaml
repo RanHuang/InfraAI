@@ -1,0 +1,11 @@
+- name: Download the pinned PostgreSQL image archive
+  import_playbook: download.yaml
+
+- name: Validate the PostgreSQL target
+  import_playbook: pre_check.yaml
+
+- name: Install PostgreSQL
+  import_playbook: install.yaml
+
+- name: Verify PostgreSQL
+  import_playbook: post_check.yaml

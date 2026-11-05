@@ -1,0 +1,36 @@
+- name: Download the pinned MinIO binaries
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tags: [download]
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require at least one MinIO node
+      ansible.builtin.assert:
+        that:
+          - groups.get('minio', []) | length >= 1
+        fail_msg: MinIO requires at least one configured node
+        quiet: true
+
+    - name: Create artifact directory
+      ansible.builtin.file:
+        path: "{{ download_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download and verify the MinIO server binary
+      ansible.builtin.get_url:
+        url: "{{ download_url }}/{{ minio_server_pkg }}"
+        dest: "{{ download_dir }}/{{ minio_server_pkg }}"
+        checksum: "sha256:{{ minio_server_sha256 }}"
+        validate_certs: true
+        mode: "0755"
+
+    - name: Download and verify the MinIO client binary
+      ansible.builtin.get_url:
+        url: "{{ download_url }}/{{ minio_client_pkg }}"
+        dest: "{{ download_dir }}/{{ minio_client_pkg }}"
+        checksum: "sha256:{{ minio_client_sha256 }}"
+        validate_certs: true
+        mode: "0755"

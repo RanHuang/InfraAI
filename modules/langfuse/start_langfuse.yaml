@@ -1,0 +1,49 @@
+- name: Start Langfuse Web and Worker
+  hosts: langfuse
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Ensure dependency services and initialization are healthy
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/runtime.py"
+          - wait
+          - application-dependencies
+      changed_when: false
+      no_log: true
+
+    - name: Start Langfuse Web
+      ansible.builtin.systemd_service:
+        name: "{{ langfuse_web_unit }}"
+        state: started
+        enabled: true
+        daemon_reload: true
+
+    - name: Wait for Langfuse Web readiness
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/runtime.py"
+          - wait
+          - web
+      changed_when: false
+      no_log: true
+
+    - name: Start Langfuse Worker
+      ansible.builtin.systemd_service:
+        name: "{{ langfuse_worker_unit }}"
+        state: started
+        enabled: true
+
+    - name: Wait for Langfuse Worker readiness
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/runtime.py"
+          - wait
+          - worker
+      changed_when: false
+      no_log: true

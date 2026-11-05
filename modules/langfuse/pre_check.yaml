@@ -1,0 +1,139 @@
+- name: Reject empty or multi-node Langfuse inventory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require exactly one Langfuse node
+      ansible.builtin.assert:
+        that:
+          - groups.get('langfuse', []) | length == 1
+        fail_msg: Langfuse requires exactly one runtime node
+        quiet: true
+
+- name: Validate the Langfuse target and dependencies
+  hosts: langfuse
+  become: true
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Validate the Langfuse target
+      ansible.builtin.assert:
+        that:
+          - groups['langfuse'] | length == 1
+          - ansible_system == 'Linux'
+          - ansible_architecture == 'x86_64'
+          - data_dirs | length > 0
+          - langfuse_config.domain | default('') | length > 0
+          - langfuse_config.tls_enabled is boolean
+          - langfuse_base_path == '/langfuse'
+        fail_msg: Unsupported or incomplete Langfuse configuration
+        quiet: true
+
+    - name: Validate the local Langfuse archive
+      ansible.builtin.stat:
+        path: "{{ download_dir }}/{{ langfuse_pkg }}"
+        checksum_algorithm: sha256
+        get_checksum: true
+      delegate_to: localhost
+      become: false
+      register: langfuse_local_artifact
+
+    - name: Require a valid offline Langfuse archive
+      ansible.builtin.assert:
+        that:
+          - langfuse_local_artifact.stat.exists
+          - langfuse_local_artifact.stat.checksum == langfuse_sha256
+        fail_msg: Missing or invalid Langfuse image archive
+        quiet: true
+
+    - name: Require dependency connection contracts
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ langfuse_postgresql_connection }}"
+        - "{{ langfuse_redis_connection }}"
+        - "{{ langfuse_clickhouse_connection }}"
+        - "{{ langfuse_minio_connection }}"
+      register: langfuse_connections
+
+    - name: Fail when a dependency component has not been deployed
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+        fail_msg: dependency_component_missing
+        quiet: true
+      loop: "{{ langfuse_connections.results }}"
+
+    - name: Require dependency services to be active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ item }}"]
+      loop:
+        - postgresql.service
+        - redis.service
+        - clickhouse.service
+        - minio.service
+      register: langfuse_dependency_states
+      changed_when: false
+      failed_when: false
+
+    - name: Fail when a dependency service is inactive
+      ansible.builtin.assert:
+        that:
+          - item.stdout | default('') == 'active'
+        fail_msg: dependency_service_inactive
+        quiet: true
+      loop: "{{ langfuse_dependency_states.results }}"
+
+    - name: Require consistent Caddy entrypoint settings
+      ansible.builtin.assert:
+        that:
+          - caddy_http_port | default(80) | int == langfuse_config.http_port | int
+          - caddy_https_port | default(443) | int == langfuse_config.https_port | int
+          - caddy_tls_enabled | default(false) | bool == langfuse_config.tls_enabled | bool
+        fail_msg: caddy_entrypoint_mismatch
+        quiet: true
+
+    - name: Check Langfuse application ports
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -c
+          - |
+            import socket
+            import sys
+            sock = socket.socket()
+            try:
+                sock.bind(("0.0.0.0", int(sys.argv[1])))
+            except OSError:
+                sys.exit(3)
+            finally:
+                sock.close()
+          - "{{ item.port }}"
+      loop:
+        - { port: "{{ langfuse_web_port }}", unit: "{{ langfuse_web_unit }}" }
+        - { port: "{{ langfuse_worker_port }}", unit: "{{ langfuse_worker_unit }}" }
+      register: langfuse_port_checks
+      changed_when: false
+      failed_when: false
+
+    - name: Inspect units that already own application ports
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ item.item.unit }}"]
+      loop: "{{ langfuse_port_checks.results }}"
+      when: item.rc != 0
+      register: langfuse_port_owners
+      changed_when: false
+      failed_when: false
+
+    - name: Reject ports held by processes outside this module
+      ansible.builtin.assert:
+        that:
+          - >-
+            (item.skipped | default(false))
+            or (item.stdout | default('') == 'active')
+        fail_msg: port_conflict
+        quiet: true
+      loop: "{{ langfuse_port_owners.results }}"

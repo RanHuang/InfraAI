@@ -1,0 +1,11 @@
+{% set tls = (tls_enabled | string | lower) == 'true' %}
+{
+    admin off
+    http_port {{ http_port }}
+    https_port {{ https_port }}
+{% if not tls %}
+    auto_https off
+{% endif %}
+}
+
+import {{ sites_dir }}/*.caddy

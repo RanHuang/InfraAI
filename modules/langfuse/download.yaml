@@ -1,0 +1,28 @@
+- name: Download the pinned Langfuse image archive
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tags: [download]
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require exactly one Langfuse node
+      ansible.builtin.assert:
+        that:
+          - groups.get('langfuse', []) | length == 1
+        fail_msg: Langfuse requires exactly one configured runtime node
+        quiet: true
+
+    - name: Create artifact directory
+      ansible.builtin.file:
+        path: "{{ download_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download and verify the Langfuse image archive
+      ansible.builtin.get_url:
+        url: "{{ download_url }}/{{ langfuse_pkg }}"
+        dest: "{{ download_dir }}/{{ langfuse_pkg }}"
+        checksum: "sha256:{{ langfuse_sha256 }}"
+        validate_certs: true
+        mode: "0644"

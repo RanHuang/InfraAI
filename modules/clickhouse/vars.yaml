@@ -1,0 +1,20 @@
+# Generic single-node ClickHouse service (x86_64 static binary).
+clickhouse_version: "26.4.5.143"
+clickhouse_pkg: clickhouse-x86_64-26.4.5.143.tar.gz
+clickhouse_sha256: "09a0a013adbe3e3f6e402b8404cbbeb3815f907623cc0f1ec95c81fe6a1077c2"
+clickhouse_http_port: 8123
+clickhouse_native_port: 19000
+clickhouse_max_memory_ratio: 0.25
+
+clickhouse_home: "{{ base_deploy_dir }}/clickhouse"
+clickhouse_deploy_dir: "{{ base_deploy_dir }}/clickhouse-{{ clickhouse_version }}"
+clickhouse_config_dir: "{{ base_deploy_dir }}/clickhouse-config"
+clickhouse_secrets_dir: "{{ base_deploy_dir }}/clickhouse-secrets"
+clickhouse_data_dir: "{{ data_dirs[0] }}/clickhouse"
+clickhouse_log_dir: "{{ base_log_dir | default(base_deploy_dir ~ '/log') }}/clickhouse"
+clickhouse_user: clickhouse
+clickhouse_secrets_file: "{{ clickhouse_secrets_dir }}/secrets.env"
+clickhouse_users_template: "{{ clickhouse_secrets_dir }}/users.xml.template"
+clickhouse_users_file: "{{ clickhouse_config_dir }}/users.xml"
+clickhouse_connection_file: "{{ clickhouse_home }}/connection.env"
+clickhouse_unit: clickhouse.service

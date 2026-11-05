@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+exec {{ docker_bin }} run --rm --pull=never \
+  --name {{ container }} \
+  --network host \
+  --env-file {{ env_file }} \
+  -v {{ data_dir }}:/var/lib/postgresql/data \
+  {{ image }} \
+  postgres -c listen_addresses=0.0.0.0 -c port={{ port }}

@@ -1,0 +1,28 @@
+- name: Download the pinned PostgreSQL image archive
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tags: [download]
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require at least one PostgreSQL node
+      ansible.builtin.assert:
+        that:
+          - groups.get('postgresql', []) | length >= 1
+        fail_msg: PostgreSQL requires at least one configured node
+        quiet: true
+
+    - name: Create artifact directory
+      ansible.builtin.file:
+        path: "{{ download_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download and verify the PostgreSQL image archive
+      ansible.builtin.get_url:
+        url: "{{ download_url }}/{{ postgresql_pkg }}"
+        dest: "{{ download_dir }}/{{ postgresql_pkg }}"
+        checksum: "sha256:{{ postgresql_sha256 }}"
+        validate_certs: true
+        mode: "0644"

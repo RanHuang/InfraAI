@@ -1,0 +1,22 @@
+<clickhouse>
+    <profiles>
+        <default/>
+    </profiles>
+
+    <quotas>
+        <default/>
+    </quotas>
+
+    <users>
+        <default>
+            <password_sha256_hex>__TARGET_CLICKHOUSE_ADMIN_SHA256__</password_sha256_hex>
+            <networks>
+                <ip>127.0.0.1</ip>
+                <ip>::1</ip>
+            </networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <access_management>1</access_management>
+        </default>
+    </users>
+</clickhouse>

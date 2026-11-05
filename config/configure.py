@@ -8,6 +8,7 @@ from config import DEPLOY_ROOT_PATH
 from config.logger import logger
 from config.load_conf import GlobalConf
 from config.conf_ansible import ConfAnsibleInventory
+from config.langfuse import normalize_langfuse
 
 
 # 固定随机数种子，支持重入执行
@@ -26,7 +27,12 @@ class ConfigureAnsibleInventory:
             "base": self._config_base,
             "docker": self._config_docker,
             "registry": self._config_registry,
+            "langfuse": self._config_langfuse,
         }
+        for component in ("postgresql", "redis", "clickhouse", "minio", "caddy"):
+            self.component_methods[component] = self._config_component_hosts(
+                component
+            )
 
     def _config_base(self, nodes, kwargs=None):
         """
@@ -55,6 +61,30 @@ class ConfigureAnsibleInventory:
         registry_node = random.choice(nodes)
         logger.info(f"Write nodes to ansible host[registry] - {registry_node}")
         self.conf_inventory.write_ansible_hosts('registry', [registry_node])
+
+    def _config_component_hosts(self, component):
+        def configure(nodes, kwargs=None):
+            logger.info(f"Write nodes to ansible host[{component}] - {nodes}")
+            self.conf_inventory.write_ansible_hosts(component, nodes)
+        return configure
+
+    def _config_langfuse(self, nodes, kwargs=None):
+        """
+        配置单节点 Langfuse 运行时 inventory
+        """
+        if not self.conf_map.get("dirs"):
+            raise ValueError("langfuse requires at least one data directory")
+        source = dict(self.conf_map)
+        source["nodes"] = nodes
+        runtime_nodes, settings = normalize_langfuse(source)
+        values = ConfAnsibleInventory.get_vars_map()
+        shared = values.setdefault("all", {})
+        shared["langfuse_settings"] = settings
+        shared["caddy_http_port"] = settings["http_port"]
+        shared["caddy_https_port"] = settings["https_port"]
+        shared["caddy_tls_enabled"] = settings["tls_enabled"]
+        self.conf_inventory.write_ansible_hosts("langfuse", runtime_nodes)
+        ConfAnsibleInventory.write_vars_map(values)
 
     def run(self, component, candidate_nodes=None, kwargs=None):
         if candidate_nodes is None:

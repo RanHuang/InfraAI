@@ -1,0 +1,28 @@
+- name: Download the pinned Redis archive
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tags: [download]
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require at least one Redis node
+      ansible.builtin.assert:
+        that:
+          - groups.get('redis', []) | length >= 1
+        fail_msg: Redis requires at least one configured node
+        quiet: true
+
+    - name: Create artifact directory
+      ansible.builtin.file:
+        path: "{{ download_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download and verify the Redis archive
+      ansible.builtin.get_url:
+        url: "{{ download_url }}/{{ redis_pkg }}"
+        dest: "{{ download_dir }}/{{ redis_pkg }}"
+        checksum: "sha256:{{ redis_sha256 }}"
+        validate_certs: true
+        mode: "0644"

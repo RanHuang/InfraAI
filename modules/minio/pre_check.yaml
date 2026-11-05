@@ -1,0 +1,90 @@
+- name: Reject an empty MinIO inventory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require at least one MinIO node
+      ansible.builtin.assert:
+        that:
+          - groups.get('minio', []) | length >= 1
+        fail_msg: MinIO requires at least one configured node
+        quiet: true
+
+- name: Validate the MinIO target and offline binaries
+  hosts: minio
+  become: true
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require a Linux x86_64 target
+      ansible.builtin.assert:
+        that:
+          - ansible_system == 'Linux'
+          - ansible_architecture == 'x86_64'
+          - data_dirs | length > 0
+        fail_msg: Unsupported MinIO target
+        quiet: true
+
+    - name: Validate the local MinIO binaries
+      ansible.builtin.stat:
+        path: "{{ download_dir }}/{{ item.name }}"
+        checksum_algorithm: sha256
+        get_checksum: true
+      delegate_to: localhost
+      become: false
+      loop:
+        - { name: "{{ minio_server_pkg }}", sha256: "{{ minio_server_sha256 }}" }
+        - { name: "{{ minio_client_pkg }}", sha256: "{{ minio_client_sha256 }}" }
+      register: minio_local_binaries
+
+    - name: Require valid offline MinIO binaries
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.checksum == item.item.sha256
+        fail_msg: Missing or invalid MinIO binary
+        quiet: true
+      loop: "{{ minio_local_binaries.results }}"
+
+    - name: Check MinIO ports
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -c
+          - |
+            import socket
+            import sys
+            sock = socket.socket()
+            try:
+                sock.bind(("0.0.0.0", int(sys.argv[1])))
+            except OSError:
+                sys.exit(3)
+            finally:
+                sock.close()
+          - "{{ item }}"
+      loop:
+        - "{{ minio_api_port }}"
+        - "{{ minio_console_port }}"
+      changed_when: false
+      register: minio_port_checks
+      failed_when: false
+
+    - name: Allow the ports only when this component already owns the listener
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ minio_unit }}"]
+      when: minio_port_checks.results | selectattr('rc', 'ne', 0) | list | length > 0
+      register: minio_existing_unit
+      changed_when: false
+      failed_when: false
+
+    - name: Reject ports held by another process
+      ansible.builtin.assert:
+        that:
+          - >-
+            (minio_port_checks.results | selectattr('rc', 'ne', 0) | list | length == 0)
+            or (minio_existing_unit.stdout | default('') == 'active')
+        fail_msg: port_conflict
+        quiet: true

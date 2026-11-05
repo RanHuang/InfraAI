@@ -1,0 +1,35 @@
+- name: Remove the Redis unit without touching persistent data
+  hosts: redis
+  become: true
+  gather_facts: false
+  vars:
+    redis_enable_uninstall: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require explicit uninstall enablement
+      ansible.builtin.meta: end_play
+      when: not redis_enable_uninstall
+
+    - name: Inspect the Redis unit
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ redis_unit }}"]
+      register: redis_unit_state
+      changed_when: false
+      failed_when: false
+
+    - name: Stop and disable the Redis unit
+      ansible.builtin.systemd_service:
+        name: "{{ redis_unit }}"
+        enabled: false
+        state: stopped
+      when: redis_unit_state.stdout == 'active'
+
+    - name: Remove the Redis unit file
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ redis_unit }}"
+        state: absent
+
+    - name: Reload systemd after removing the unit
+      ansible.builtin.systemd_service:
+        daemon_reload: true

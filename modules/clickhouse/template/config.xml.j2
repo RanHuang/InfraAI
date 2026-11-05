@@ -1,0 +1,39 @@
+<clickhouse>
+    <logger>
+        <level>information</level>
+        <log>{{ log_dir }}/clickhouse-server.log</log>
+        <errorlog>{{ log_dir }}/clickhouse-server.err.log</errorlog>
+        <size>500M</size>
+        <count>3</count>
+    </logger>
+
+    <listen_host>0.0.0.0</listen_host>
+    <http_port>{{ http_port }}</http_port>
+    <tcp_port>{{ native_port }}</tcp_port>
+
+    <timezone>UTC</timezone>
+    <max_server_memory_usage_to_ram_ratio>{{ max_memory_ratio }}</max_server_memory_usage_to_ram_ratio>
+
+    <path>{{ data_dir }}/</path>
+    <tmp_path>{{ data_dir }}/tmp/</tmp_path>
+    <user_files_path>{{ data_dir }}/user_files/</user_files_path>
+    <format_schema_path>{{ data_dir }}/format_schemas/</format_schema_path>
+
+    <user_directories>
+        <users_xml>
+            <path>{{ users_file }}</path>
+        </users_xml>
+        <local_directory>
+            <path>{{ data_dir }}/access/</path>
+        </local_directory>
+    </user_directories>
+    <default_profile>default</default_profile>
+    <default_database>default</default_database>
+
+    <query_log>
+        <database>system</database>
+        <table>query_log</table>
+        <engine>ENGINE = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + INTERVAL 30 DAY</engine>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </query_log>
+</clickhouse>

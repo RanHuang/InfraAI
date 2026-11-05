@@ -1,0 +1,58 @@
+- name: Verify the generic ClickHouse service
+  hosts: clickhouse
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require the ClickHouse unit to be active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ clickhouse_unit }}"]
+      register: clickhouse_active
+      retries: 20
+      delay: 3
+      until: clickhouse_active.stdout == 'active'
+      changed_when: false
+
+    - name: Require the ClickHouse HTTP ping
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ clickhouse_http_port }}/ping"
+        status_code: 200
+      register: clickhouse_ping
+      retries: 20
+      delay: 3
+      until: clickhouse_ping.status == 200
+
+    - name: Query with the administrative user over the native protocol
+      ansible.builtin.shell: |
+        set -eu
+        . "{{ clickhouse_connection_file }}"
+        "$CLICKHOUSE_BINARY" client \
+          --host 127.0.0.1 \
+          --port "$CLICKHOUSE_NATIVE_PORT" \
+          --user "$CLICKHOUSE_ADMIN_USER" \
+          --password "$CLICKHOUSE_ADMIN_PASSWORD" \
+          --query "SELECT 1"
+      register: clickhouse_query
+      retries: 10
+      delay: 3
+      until: clickhouse_query.stdout | trim == '1'
+      changed_when: false
+      no_log: true
+
+    - name: Requirement query_log is configured
+      ansible.builtin.shell: |
+        set -eu
+        . "{{ clickhouse_connection_file }}"
+        "$CLICKHOUSE_BINARY" client \
+          --host 127.0.0.1 \
+          --port "$CLICKHOUSE_NATIVE_PORT" \
+          --user "$CLICKHOUSE_ADMIN_USER" \
+          --password "$CLICKHOUSE_ADMIN_PASSWORD" \
+          --query "SELECT count() FROM system.tables WHERE database='system' AND name='query_log'"
+      register: clickhouse_query_log
+      retries: 10
+      delay: 3
+      until: clickhouse_query_log.stdout | trim == '1'
+      changed_when: false
+      no_log: true

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+exec {{ docker_bin }} run --rm --pull=never \
+  --name {{ container }} \
+  --network host \
+  --log-driver local \
+  --log-opt max-size=10m \
+  --log-opt max-file=3 \
+  -v {{ home }}/Caddyfile:/etc/caddy/Caddyfile:ro \
+  -v {{ sites_dir }}:/etc/caddy/sites.d:ro \
+  -v {{ data_dir }}:/data \
+  -v {{ config_dir }}:/config \
+  {{ image }} \
+  caddy run --config /etc/caddy/Caddyfile --adapter caddyfile

@@ -1,9 +1,9 @@
 python3_home: '{{base_deploy_dir}}/python3.12'
 
 # x86_64
-python_pkg_x86_64: python-3.12.11-manylinux_2_28-x86_64.tar.gz
+python_pkg_x86_64: python-3.12.11-manylinux2014-x86_64.tar.gz
 # aarch64
-python_pkg_aarch64: python-3.12.11-manylinux_2_28-aarch64.tar.gz
+python_pkg_aarch64: python-3.12.11-manylinux2014-aarch64.tar.gz
 
 python_pkg: "{{python_pkg_x86_64 if ansible_architecture == 'x86_64' else python_pkg_aarch64}}"
 

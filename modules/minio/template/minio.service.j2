@@ -1,0 +1,23 @@
+[Unit]
+Description=MinIO single-node service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User={{ user }}
+Group={{ user }}
+WorkingDirectory={{ home }}
+EnvironmentFile={{ env_file }}
+ExecStart="{{ home }}/bin/minio" server --address 0.0.0.0:{{ api_port }} --console-address 0.0.0.0:{{ console_port }} {{ data_dir }}
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=300
+TimeoutStopSec=60
+LimitNOFILE=65536
+TasksMax=infinity
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

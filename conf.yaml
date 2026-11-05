@@ -3,3 +3,17 @@ nodes: # 部署节点IP列表
 
 dirs: # 数据盘挂载路径
 - /data00
+
+langfuse: # 单节点 Langfuse 观测运行时；domain 由操作者填写
+  domain: "" # 操作者填写域名；不预置实际环境地址
+  tls_enabled: false
+  http_port: 80
+  https_port: 443
+  web_port: 3000
+  worker_port: 3030
+  postgres_port: 5432
+  redis_port: 6380
+  clickhouse_http_port: 8123
+  clickhouse_native_port: 19000
+  minio_api_port: 9000
+  minio_console_port: 9001

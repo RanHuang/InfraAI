@@ -1,0 +1,55 @@
+- name: Verify the generic PostgreSQL service
+  hosts: postgresql
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require the PostgreSQL unit to be active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ postgresql_unit }}"]
+      register: postgresql_active
+      retries: 20
+      delay: 3
+      until: postgresql_active.stdout == 'active'
+      changed_when: false
+
+    - name: Require PostgreSQL to accept connections
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ postgresql_container }}"
+          - pg_isready
+          - -U
+          - "{{ postgresql_admin_user }}"
+          - -p
+          - "{{ postgresql_port }}"
+      register: postgresql_ready
+      retries: 20
+      delay: 3
+      until: postgresql_ready.rc == 0
+      changed_when: false
+
+    - name: Run a query with the administrative role
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ postgresql_container }}"
+          - psql
+          - -U
+          - "{{ postgresql_admin_user }}"
+          - -d
+          - "{{ postgresql_admin_database }}"
+          - -tAc
+          - "SELECT 1"
+      register: postgresql_query
+      changed_when: false
+
+    - name: Require a valid PostgreSQL query result
+      ansible.builtin.assert:
+        that:
+          - postgresql_query.stdout | trim == '1'
+        fail_msg: postgresql_query_failed
+        quiet: true

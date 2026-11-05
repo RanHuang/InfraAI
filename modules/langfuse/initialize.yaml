@@ -1,0 +1,29 @@
+- name: Initialize Langfuse-owned data objects
+  hosts: langfuse
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Initialize each dependency object set
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/runtime.py"
+          - initialize
+          - "{{ item }}"
+      loop:
+        - postgresql
+        - clickhouse
+        - minio
+      register: langfuse_initialization
+      changed_when: false
+      no_log: true
+
+    - name: Report whether initialization changed any object set
+      ansible.builtin.debug:
+        msg: Langfuse initialization completed
+      changed_when: >-
+        langfuse_initialization.results
+        | selectattr('stdout', 'search', '"changed": true')
+        | list | length > 0

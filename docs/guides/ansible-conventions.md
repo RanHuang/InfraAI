@@ -48,3 +48,27 @@ as release-boundary changes requiring explicit authorization.
   changes.
 - Run `bash tools/verify_release.sh` after deployment, packaging, or release
   tooling changes.
+
+## Multi-Play Components
+
+A single component can import several target playbooks with explicit ordering.
+`modules/langfuse/` is the reference: `deploy.yaml` imports download,
+pre-check, install, initialization, application start, and post-check in that
+order. Each imported playbook keeps its own `vars_files: [vars.yaml]`, a play
+only declares the handlers for the services whose lifecycle it owns, and
+`pre_check.yaml` begins with a `localhost` play so an empty target group
+cannot silently skip every target task.
+
+Use `import_playbook` for lifecycle ordering. Handlers remain scoped to their
+own play; do not depend on handlers from another playbook or on dynamically
+included handler files.
+
+## Component Contracts
+
+Infrastructure components own their services and credentials. A component that
+consumes another one reads the owner's `connection.env` under
+`{{ base_deploy_dir }}/<component>/` instead of redefining its ports or
+passwords. `langfuse` consumes `postgresql`, `redis`, `clickhouse`, and
+`minio` this way, and publishes its entrypoint via a Caddy `sites.d` snippet.
+Caddy loads every snippet through a glob, so it remains independent of any
+specific application.

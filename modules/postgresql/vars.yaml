@@ -1,0 +1,19 @@
+# Generic PostgreSQL service for single-node CPU infrastructure.
+postgresql_version: "16.15"
+postgresql_pkg: postgresql-image-x86_64-16.15.tar.gz
+postgresql_sha256: "4fbab032ee7c80fb2434c738f7162d378442affe1accc097039ae98bd431ba69"
+postgresql_image: "postgres:16.15"
+postgresql_admin_user: postgres
+postgresql_admin_database: postgres
+postgresql_port: 5432
+postgresql_uid: 999
+postgresql_gid: 999
+
+postgresql_home: "{{ base_deploy_dir }}/postgresql"
+postgresql_data_dir: "{{ data_dirs[0] }}/postgresql"
+postgresql_cache_dir: "{{ base_tmp_dir | default(base_deploy_dir ~ '/tmp') }}/postgresql"
+postgresql_secrets_file: "{{ postgresql_home }}/secrets.env"
+postgresql_env_file: "{{ postgresql_home }}/postgresql.env"
+postgresql_connection_file: "{{ postgresql_home }}/connection.env"
+postgresql_container: postgresql
+postgresql_unit: postgresql.service

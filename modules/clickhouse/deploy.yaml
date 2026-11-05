@@ -1,0 +1,11 @@
+- name: Download the pinned ClickHouse archive
+  import_playbook: download.yaml
+
+- name: Validate the ClickHouse target
+  import_playbook: pre_check.yaml
+
+- name: Install ClickHouse
+  import_playbook: install.yaml
+
+- name: Verify ClickHouse
+  import_playbook: post_check.yaml

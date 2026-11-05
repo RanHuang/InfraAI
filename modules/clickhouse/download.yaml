@@ -1,0 +1,28 @@
+- name: Download the pinned ClickHouse archive
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tags: [download]
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require at least one ClickHouse node
+      ansible.builtin.assert:
+        that:
+          - groups.get('clickhouse', []) | length >= 1
+        fail_msg: ClickHouse requires at least one configured node
+        quiet: true
+
+    - name: Create artifact directory
+      ansible.builtin.file:
+        path: "{{ download_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download and verify the ClickHouse archive
+      ansible.builtin.get_url:
+        url: "{{ download_url }}/{{ clickhouse_pkg }}"
+        dest: "{{ download_dir }}/{{ clickhouse_pkg }}"
+        checksum: "sha256:{{ clickhouse_sha256 }}"
+        validate_certs: true
+        mode: "0644"
