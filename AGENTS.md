@@ -1,8 +1,8 @@
 # AGENTS.md - AI Collaboration Rules
 
-InfraAI is being guided toward single-node CPU AI Agent infrastructure. GPU
-cleanup and CPU component migration are separate work and must not be bundled
-into governance or routine documentation changes.
+InfraAI has removed GPU and local model runtime dependencies. The next
+separate phase designs and implements single-node CPU AI Agent runtime
+components.
 
 ## Repository Responsibilities
 
@@ -22,8 +22,8 @@ into governance or routine documentation changes.
 - Do not change `modules.list`, `install.sh`, or `download.sh` component
   selection, ordering, or state behavior unless the user explicitly authorizes
   it.
-- Do not make GPU removal, hardware migration, or production configuration
-  changes as part of governance work.
+- Do not add GPU, CUDA, NVIDIA, or local model runtime dependencies outside an
+  explicitly approved architecture change.
 - Development assets such as `docs/`, `AGENTS.md`, `tests/`, Python caches,
   and test caches are excluded from release archives.
 - A change to deployment behavior, package composition, or release tooling

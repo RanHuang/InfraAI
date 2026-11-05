@@ -3,9 +3,9 @@
 ## Scope
 
 Use a disposable single-node test environment for validating the current
-deployment workflow. The long-term target is CPU AI Agent infrastructure, but
-current GPU-related modules remain in the repository until separate migration
-work changes them.
+deployment workflow. GPU and local model runtime modules have been removed
+from the repository. The next separate phase will design the CPU AI Agent
+runtime; this guide does not claim that runtime is available yet.
 
 ## Prerequisites
 
@@ -13,7 +13,7 @@ work changes them.
 - A local controller with Python 3, Ansible, GNU tar, and the repository
   checkout.
 - Sufficient writable space at the selected data-disk mount path for
-  downloads, images, models, and installed components.
+  downloads, images, and installed infrastructure components.
 - Network access to approved artifact sources, or a complete validated
   offline artifact set.
 - The ability to use the deployment account's approved privilege-escalation

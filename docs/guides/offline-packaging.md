@@ -14,8 +14,8 @@ to the enabled modules and their `download.yaml` or deployment playbooks.
   them without ambiguity.
 - Validate checksums or signatures before transferring artifacts into an
   offline environment.
-- Preserve the directory layout expected by `download_dir` and
-  module-specific locations such as `llm_download_dir`.
+- Preserve the directory layout expected by `download_dir` and each retained
+  module's documented artifact variables.
 - Do not place environment addresses, authentication material, or private
   repository details in documentation or release archives.
 

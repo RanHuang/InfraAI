@@ -49,11 +49,38 @@ class ReleasePackageTests(unittest.TestCase):
         for expected in (
             "单节点 CPU",
             "AI Agent",
-            "`modules.list` 默认仍启用 `nvidia_container` 和 `nvidia_cuda`",
-            "CPU 部署路径将在后续阶段独立实施",
+            "GPU、CUDA、NVIDIA 和本地模型运行时依赖已从仓库移除",
             "后续阶段",
         ):
             self.assertIn(expected, readme)
+
+    def test_active_documentation_states_gpu_cleanup_is_complete(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        environment = (
+            ROOT / "docs" / "guides" / "test-environment.md"
+        ).read_text(encoding="utf-8")
+        offline = (
+            ROOT / "docs" / "guides" / "offline-packaging.md"
+        ).read_text(encoding="utf-8")
+
+        for document in (readme, agents, environment):
+            self.assertIn("CPU", document)
+        self.assertIn("后续阶段", readme)
+        self.assertIn("next separate phase", environment)
+        self.assertIn("separate phase", agents)
+
+        for forbidden in (
+            "| CUDA |",
+            "Nvidia Container Toolkit",
+            "| Miniconda3 |",
+            "| VLLM |",
+            "| LLM |",
+            "| ollama |",
+        ):
+            self.assertNotIn(forbidden, readme)
+        self.assertNotIn("GPU-related modules remain", environment)
+        self.assertNotIn("llm_download_dir", offline)
 
     def test_agent_governance_references_existing_project_documents(self):
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
