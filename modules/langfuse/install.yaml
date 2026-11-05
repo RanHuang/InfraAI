@@ -1,0 +1,276 @@
+- name: Install the Langfuse application
+  hosts: langfuse
+  become: true
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  handlers:
+    - name: Restart Langfuse Web
+      ansible.builtin.systemd_service:
+        name: "{{ langfuse_web_unit }}"
+        state: restarted
+        daemon_reload: true
+      when:
+        - langfuse_web_was_active.stdout | default('') == 'active'
+        - "'web' in (langfuse_render.stdout | from_json).services"
+
+    - name: Restart Langfuse Worker
+      ansible.builtin.systemd_service:
+        name: "{{ langfuse_worker_unit }}"
+        state: restarted
+        daemon_reload: true
+      when:
+        - langfuse_worker_was_active.stdout | default('') == 'active'
+        - "'worker' in (langfuse_render.stdout | from_json).services"
+  tasks:
+    - name: Inspect existing Langfuse units
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ item }}"]
+      loop:
+        - "{{ langfuse_web_unit }}"
+        - "{{ langfuse_worker_unit }}"
+      register: langfuse_units_active
+      changed_when: false
+      failed_when: false
+
+    - name: Record existing unit states
+      ansible.builtin.set_fact:
+        langfuse_web_was_active: "{{ langfuse_units_active.results[0] }}"
+        langfuse_worker_was_active: "{{ langfuse_units_active.results[1] }}"
+
+    - name: Create Langfuse directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ langfuse_home }}", mode: "0700" }
+        - { path: "{{ langfuse_state_dir }}", mode: "0700" }
+        - { path: "{{ langfuse_cache_dir }}", mode: "0700" }
+        - { path: "{{ langfuse_caddy_sites_dir }}", mode: "0755" }
+
+    - name: Detect the Docker binary
+      ansible.builtin.command:
+        argv: [sh, -c, "command -v docker"]
+      changed_when: false
+      register: langfuse_docker_lookup
+
+    - name: Record the Docker binary path
+      ansible.builtin.set_fact:
+        langfuse_docker_bin: "{{ langfuse_docker_lookup.stdout | trim | default('/usr/bin/docker', true) }}"
+
+    - name: Install target-side helpers
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ langfuse_home }}/{{ item.name }}"
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - { src: "{{ playbook_dir }}/../../utils/target/generate_secrets.py", name: generate_secrets.py }
+        - { src: "{{ playbook_dir }}/../../utils/target/render_file.py", name: render_file.py }
+        - { src: "files/runtime.py", name: runtime.py }
+        - { src: "files/check_trace.py", name: check_trace.py }
+
+    - name: Install the MinIO application policy
+      ansible.builtin.copy:
+        content: |
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+                "Resource": ["arn:aws:s3:::langfuse"]
+              },
+              {
+                "Effect": "Allow",
+                "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+                "Resource": ["arn:aws:s3:::langfuse/*"]
+              }
+            ]
+          }
+        dest: "{{ langfuse_home }}/policy.json"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Generate Langfuse secrets on first deployment
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/generate_secrets.py"
+          - "{{ langfuse_secrets_file }}"
+          - --profile
+          - langfuse
+        creates: "{{ langfuse_secrets_file }}"
+      no_log: true
+
+    - name: Validate the Langfuse secrets file
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/generate_secrets.py"
+          - "{{ langfuse_secrets_file }}"
+          - --profile
+          - langfuse
+          - --validate
+      changed_when: false
+      no_log: true
+
+    - name: Render non-secret runtime configuration
+      ansible.builtin.template:
+        src: template/runtime.env.j2
+        dest: "{{ langfuse_runtime_env }}"
+        owner: root
+        group: root
+        mode: "0600"
+      vars:
+        domain: "{{ langfuse_config.domain }}"
+        tls_enabled: "{{ langfuse_config.tls_enabled }}"
+        http_port: "{{ langfuse_config.http_port }}"
+        https_port: "{{ langfuse_config.https_port }}"
+        web_port: "{{ langfuse_web_port }}"
+        worker_port: "{{ langfuse_worker_port }}"
+        base_path: "{{ langfuse_base_path }}"
+        postgresql_connection: "{{ langfuse_postgresql_connection }}"
+        redis_connection: "{{ langfuse_redis_connection }}"
+        clickhouse_connection: "{{ langfuse_clickhouse_connection }}"
+        minio_connection: "{{ langfuse_minio_connection }}"
+        postgresql_container: "{{ langfuse_postgresql_container }}"
+        state_dir: "{{ langfuse_state_dir }}"
+        minio_policy_file: "{{ langfuse_home }}/policy.json"
+
+    - name: Render application environments
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/runtime.py"
+          - render-env
+      register: langfuse_render
+      changed_when: "'\"changed\": true' in langfuse_render.stdout"
+      no_log: true
+      notify:
+        - Restart Langfuse Web
+        - Restart Langfuse Worker
+
+    - name: Inspect the Langfuse Web image
+      ansible.builtin.command:
+        argv: [docker, image, inspect, "{{ langfuse_web_image }}"]
+      register: langfuse_web_image_check
+      changed_when: false
+      failed_when: false
+
+    - name: Transfer the Langfuse image archive
+      ansible.builtin.copy:
+        src: "{{ download_dir }}/{{ langfuse_pkg }}"
+        dest: "{{ langfuse_cache_dir }}/{{ langfuse_pkg }}"
+        mode: "0600"
+      when: langfuse_web_image_check.rc != 0
+
+    - name: Load the Langfuse images
+      ansible.builtin.command:
+        argv:
+          - docker
+          - load
+          - --input
+          - "{{ langfuse_cache_dir }}/{{ langfuse_pkg }}"
+      when: langfuse_web_image_check.rc != 0
+
+    - name: Verify both Langfuse images
+      ansible.builtin.command:
+        argv: [docker, image, inspect, "{{ item }}"]
+      loop:
+        - "{{ langfuse_web_image }}"
+        - "{{ langfuse_worker_image }}"
+      changed_when: false
+
+    - name: Render Langfuse start scripts
+      ansible.builtin.template:
+        src: template/container-start.sh.j2
+        dest: "{{ langfuse_home }}/{{ item.name }}-start.sh"
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - name: "{{ langfuse_web_container }}"
+          image: "{{ langfuse_web_image }}"
+          env: "{{ langfuse_web_env }}"
+        - name: "{{ langfuse_worker_container }}"
+          image: "{{ langfuse_worker_image }}"
+          env: "{{ langfuse_worker_env }}"
+      vars:
+        container_name: "{{ item.name }}"
+        docker_bin: "{{ langfuse_docker_bin }}"
+        container_args:
+          - "--network"
+          - "host"
+          - "--log-driver"
+          - "local"
+          - "--log-opt"
+          - "max-size=10m"
+          - "--log-opt"
+          - "max-file=3"
+          - "--env-file"
+          - "{{ item.env }}"
+        image: "{{ item.image }}"
+        command_args: []
+
+    - name: Render Langfuse units
+      ansible.builtin.template:
+        src: template/container.service.j2
+        dest: "/etc/systemd/system/{{ item.unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - { name: "{{ langfuse_web_container }}", unit: "{{ langfuse_web_unit }}", title: Langfuse Web }
+        - { name: "{{ langfuse_worker_container }}", unit: "{{ langfuse_worker_unit }}", title: Langfuse Worker }
+      vars:
+        service_name: "{{ item.title }}"
+        container_name: "{{ item.name }}"
+        start_script: "{{ langfuse_home }}/{{ item.name }}-start.sh"
+        docker_bin: "{{ langfuse_docker_bin }}"
+        dependencies:
+          - postgresql.service
+          - redis.service
+          - clickhouse.service
+          - minio.service
+        runtime_home: "{{ langfuse_home }}"
+
+    - name: Render the Langfuse Caddy site snippet
+      ansible.builtin.template:
+        src: template/langfuse.caddy.j2
+        dest: "{{ langfuse_caddy_site_file }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        domain: "{{ langfuse_config.domain }}"
+        tls_enabled: "{{ langfuse_config.tls_enabled }}"
+        http_port: "{{ langfuse_config.http_port }}"
+        https_port: "{{ langfuse_config.https_port }}"
+        base_path: "{{ langfuse_base_path }}"
+        web_port: "{{ langfuse_web_port }}"
+      register: langfuse_caddy_snippet
+
+    - name: Inspect the Caddy unit before restarting it
+      ansible.builtin.command:
+        argv: [systemctl, is-active, caddy.service]
+      register: langfuse_caddy_state
+      changed_when: false
+      failed_when: false
+
+    - name: Reload Caddy when the Langfuse site snippet changed
+      ansible.builtin.command:
+        argv: [systemctl, restart, caddy.service]
+      when:
+        - langfuse_caddy_snippet is changed
+        - langfuse_caddy_state.stdout | default('') == 'active'
+      changed_when: true
+
+    - name: Reload systemd after writing Langfuse units
+      ansible.builtin.systemd_service:
+        daemon_reload: true

@@ -1,0 +1,11 @@
+- name: Download the pinned Caddy image archive
+  import_playbook: download.yaml
+
+- name: Validate the Caddy target
+  import_playbook: pre_check.yaml
+
+- name: Install Caddy
+  import_playbook: install.yaml
+
+- name: Verify Caddy
+  import_playbook: post_check.yaml

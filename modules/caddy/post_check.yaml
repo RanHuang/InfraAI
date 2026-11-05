@@ -1,0 +1,48 @@
+- name: Verify the generic Caddy entrypoint
+  hosts: caddy
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require the Caddy unit to be active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ caddy_unit }}"]
+      register: caddy_active
+      retries: 20
+      delay: 3
+      until: caddy_active.stdout == 'active'
+      changed_when: false
+
+    - name: Require the running Caddy configuration to validate
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ caddy_container }}"
+          - caddy
+          - validate
+          - --config
+          - /etc/caddy/Caddyfile
+          - --adapter
+          - caddyfile
+      register: caddy_validate
+      changed_when: false
+
+    - name: Require a working Caddy binary
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ caddy_container }}"
+          - caddy
+          - version
+      register: caddy_binary_version
+      changed_when: false
+
+    - name: Require the expected Caddy version
+      ansible.builtin.assert:
+        that:
+          - "'v' ~ caddy_version in caddy_binary_version.stdout"
+        fail_msg: caddy_version_mismatch
+        quiet: true

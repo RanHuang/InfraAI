@@ -1,6 +1,12 @@
 # 部署组件清单，'#'注释
 base
 docker
-registry
+postgresql
+redis
+clickhouse
+minio
+caddy
+langfuse
+#registry
 #python_base
 #qdrant

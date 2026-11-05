@@ -1,0 +1,17 @@
+- name: Download the pinned Langfuse image archive
+  import_playbook: download.yaml
+
+- name: Validate the Langfuse target and dependencies
+  import_playbook: pre_check.yaml
+
+- name: Install Langfuse application assets
+  import_playbook: install.yaml
+
+- name: Initialize Langfuse-owned data objects
+  import_playbook: initialize.yaml
+
+- name: Start Langfuse Web and Worker
+  import_playbook: start_langfuse.yaml
+
+- name: Verify the Langfuse application
+  import_playbook: post_check.yaml

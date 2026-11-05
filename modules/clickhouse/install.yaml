@@ -1,0 +1,190 @@
+- name: Install the generic ClickHouse service
+  hosts: clickhouse
+  become: true
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  handlers:
+    - name: Restart ClickHouse service
+      ansible.builtin.systemd_service:
+        name: "{{ clickhouse_unit }}"
+        state: restarted
+        daemon_reload: true
+      when: clickhouse_was_active.stdout | default('') == 'active'
+  tasks:
+    - name: Inspect the existing ClickHouse unit
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ clickhouse_unit }}"]
+      register: clickhouse_was_active
+      changed_when: false
+      failed_when: false
+
+    - name: Create the ClickHouse service user
+      ansible.builtin.user:
+        name: "{{ clickhouse_user }}"
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: Create ClickHouse directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ clickhouse_deploy_dir }}", owner: root, group: root, mode: "0755" }
+        - { path: "{{ clickhouse_config_dir }}", owner: root, group: "{{ clickhouse_user }}", mode: "2750" }
+        - { path: "{{ clickhouse_secrets_dir }}", owner: root, group: root, mode: "0700" }
+        - { path: "{{ clickhouse_data_dir }}", owner: "{{ clickhouse_user }}", group: "{{ clickhouse_user }}", mode: "0750" }
+        - { path: "{{ clickhouse_log_dir }}", owner: "{{ clickhouse_user }}", group: "{{ clickhouse_user }}", mode: "0750" }
+
+    - name: Check the installed ClickHouse binary
+      ansible.builtin.stat:
+        path: "{{ clickhouse_deploy_dir }}/clickhouse"
+      register: clickhouse_binary
+
+    - name: Install the ClickHouse binary
+      ansible.builtin.unarchive:
+        src: "{{ download_dir }}/{{ clickhouse_pkg }}"
+        dest: "{{ clickhouse_deploy_dir }}"
+        remote_src: false
+        owner: root
+        group: root
+        mode: "0755"
+      when: not clickhouse_binary.stat.exists
+
+    - name: Point the stable ClickHouse home at the installed version
+      ansible.builtin.file:
+        src: "{{ clickhouse_deploy_dir }}"
+        dest: "{{ clickhouse_home }}"
+        state: link
+        force: true
+
+    - name: Install target-side helpers
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../utils/target/{{ item }}"
+        dest: "{{ clickhouse_secrets_dir }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - generate_secrets.py
+        - render_file.py
+
+    - name: Generate ClickHouse secrets on first deployment
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ clickhouse_secrets_dir }}/generate_secrets.py"
+          - "{{ clickhouse_secrets_file }}"
+          - --profile
+          - clickhouse
+        creates: "{{ clickhouse_secrets_file }}"
+      no_log: true
+
+    - name: Validate the ClickHouse secrets file
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ clickhouse_secrets_dir }}/generate_secrets.py"
+          - "{{ clickhouse_secrets_file }}"
+          - --profile
+          - clickhouse
+          - --validate
+      changed_when: false
+      no_log: true
+
+    - name: Render the ClickHouse users template
+      ansible.builtin.template:
+        src: template/users.xml.j2
+        dest: "{{ clickhouse_users_template }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Render ClickHouse users with the administrator password hash
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ clickhouse_secrets_dir }}/render_file.py"
+          - --mode
+          - template
+          - --template
+          - "{{ clickhouse_users_template }}"
+          - --secrets
+          - "{{ clickhouse_secrets_file }}"
+          - --output
+          - "{{ clickhouse_users_file }}"
+          - --file-mode
+          - "0640"
+          - __TARGET_CLICKHOUSE_ADMIN_SHA256__=sha256:@CLICKHOUSE_ADMIN_PASSWORD
+      register: clickhouse_users_render
+      changed_when: "'\"changed\": true' in clickhouse_users_render.stdout"
+      no_log: true
+      notify: Restart ClickHouse service
+
+    - name: Render the ClickHouse server configuration
+      ansible.builtin.template:
+        src: template/config.xml.j2
+        dest: "{{ clickhouse_config_dir }}/config.xml"
+        owner: root
+        group: "{{ clickhouse_user }}"
+        mode: "0640"
+      vars:
+        http_port: "{{ clickhouse_http_port }}"
+        native_port: "{{ clickhouse_native_port }}"
+        data_dir: "{{ clickhouse_data_dir }}"
+        log_dir: "{{ clickhouse_log_dir }}"
+        users_file: "{{ clickhouse_users_file }}"
+        max_memory_ratio: "{{ clickhouse_max_memory_ratio }}"
+      notify: Restart ClickHouse service
+
+    - name: Render the ClickHouse systemd unit
+      ansible.builtin.template:
+        src: template/clickhouse.service.j2
+        dest: "/etc/systemd/system/{{ clickhouse_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        user: "{{ clickhouse_user }}"
+        home: "{{ clickhouse_home }}"
+        config_file: "{{ clickhouse_config_dir }}/config.xml"
+      notify: Restart ClickHouse service
+
+    - name: Render the ClickHouse connection contract
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ clickhouse_secrets_dir }}/render_file.py"
+          - --secrets
+          - "{{ clickhouse_secrets_file }}"
+          - --output
+          - "{{ clickhouse_connection_file }}"
+          - CLICKHOUSE_HOST=127.0.0.1
+          - "CLICKHOUSE_HTTP_PORT={{ clickhouse_http_port }}"
+          - "CLICKHOUSE_NATIVE_PORT={{ clickhouse_native_port }}"
+          - CLICKHOUSE_ADMIN_USER=@CLICKHOUSE_ADMIN_USER
+          - CLICKHOUSE_ADMIN_PASSWORD=@CLICKHOUSE_ADMIN_PASSWORD
+          - "CLICKHOUSE_BINARY={{ clickhouse_home }}/clickhouse"
+      register: clickhouse_connection_render
+      changed_when: "'\"changed\": true' in clickhouse_connection_render.stdout"
+      no_log: true
+
+    - name: Start ClickHouse
+      ansible.builtin.systemd_service:
+        name: "{{ clickhouse_unit }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Wait for the ClickHouse HTTP endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ clickhouse_http_port }}/ping"
+        status_code: 200
+      register: clickhouse_ping
+      retries: 60
+      delay: 3
+      until: clickhouse_ping.status == 200

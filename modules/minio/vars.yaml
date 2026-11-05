@@ -1,0 +1,19 @@
+# Generic single-node MinIO service with native binaries.
+minio_version: "RELEASE.2025-09-07T16-13-09Z"
+minio_server_pkg: "minio.RELEASE.2025-09-07T16-13-09Z"
+minio_server_sha256: "7c5bd8512c6e966455b1d198209358b2d191c77a83ab377c4073281065fb855f"
+minio_client_pkg: "mc.RELEASE.2025-08-13T08-35-41Z"
+minio_client_sha256: "01f866e9c5f9b87c2b09116fa5d7c06695b106242d829a8bb32990c00312e891"
+minio_api_port: 9000
+minio_console_port: 9001
+
+minio_home: "{{ base_deploy_dir }}/minio"
+minio_deploy_dir: "{{ base_deploy_dir }}/minio-{{ minio_version }}"
+minio_config_dir: "{{ base_deploy_dir }}/minio-config"
+minio_secrets_dir: "{{ base_deploy_dir }}/minio-secrets"
+minio_data_dir: "{{ data_dirs[0] }}/minio"
+minio_user: minio
+minio_secrets_file: "{{ minio_secrets_dir }}/secrets.env"
+minio_env_file: "{{ minio_config_dir }}/minio.env"
+minio_connection_file: "{{ minio_home }}/connection.env"
+minio_unit: minio.service

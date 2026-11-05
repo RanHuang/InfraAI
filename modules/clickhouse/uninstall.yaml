@@ -1,0 +1,35 @@
+- name: Remove the ClickHouse unit without touching persistent data
+  hosts: clickhouse
+  become: true
+  gather_facts: false
+  vars:
+    clickhouse_enable_uninstall: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require explicit uninstall enablement
+      ansible.builtin.meta: end_play
+      when: not clickhouse_enable_uninstall
+
+    - name: Inspect the ClickHouse unit
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ clickhouse_unit }}"]
+      register: clickhouse_unit_state
+      changed_when: false
+      failed_when: false
+
+    - name: Stop and disable the ClickHouse unit
+      ansible.builtin.systemd_service:
+        name: "{{ clickhouse_unit }}"
+        enabled: false
+        state: stopped
+      when: clickhouse_unit_state.stdout == 'active'
+
+    - name: Remove the ClickHouse unit file
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ clickhouse_unit }}"
+        state: absent
+
+    - name: Reload systemd after removing the unit
+      ansible.builtin.systemd_service:
+        daemon_reload: true

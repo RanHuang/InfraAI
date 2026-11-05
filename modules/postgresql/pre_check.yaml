@@ -1,0 +1,115 @@
+- name: Reject an empty PostgreSQL inventory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require at least one PostgreSQL node
+      ansible.builtin.assert:
+        that:
+          - groups.get('postgresql', []) | length >= 1
+        fail_msg: PostgreSQL requires at least one configured node
+        quiet: true
+
+- name: Validate the PostgreSQL target and offline archive
+  hosts: postgresql
+  become: true
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Validate target platform and data directories
+      ansible.builtin.assert:
+        that:
+          - ansible_system == 'Linux'
+          - ansible_architecture == 'x86_64'
+          - data_dirs | length > 0
+        fail_msg: Unsupported PostgreSQL target
+        quiet: true
+
+    - name: Validate the local PostgreSQL archive
+      ansible.builtin.stat:
+        path: "{{ download_dir }}/{{ postgresql_pkg }}"
+        checksum_algorithm: sha256
+        get_checksum: true
+      delegate_to: localhost
+      become: false
+      register: postgresql_local_artifact
+
+    - name: Require a valid offline PostgreSQL archive
+      ansible.builtin.assert:
+        that:
+          - postgresql_local_artifact.stat.exists
+          - postgresql_local_artifact.stat.checksum == postgresql_sha256
+        fail_msg: Missing or invalid PostgreSQL image archive
+        quiet: true
+
+    - name: Verify Docker and Python prerequisites
+      ansible.builtin.command:
+        argv: "{{ item }}"
+      loop:
+        - [docker, info]
+        - [test, -x, /usr/bin/python3]
+        - [test, -d, /run/systemd/system]
+      changed_when: false
+      register: postgresql_prerequisites
+      failed_when: false
+
+    - name: Require working Docker, Python and systemd
+      ansible.builtin.assert:
+        that:
+          - postgresql_prerequisites.results | rejectattr('rc', 'equalto', 0) | list | length == 0
+        fail_msg: postgresql_prerequisites_failed
+        quiet: true
+
+    - name: Check the PostgreSQL port
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -c
+          - |
+            import socket
+            import sys
+            sock = socket.socket()
+            try:
+                sock.bind(("0.0.0.0", int(sys.argv[1])))
+            except OSError:
+                sys.exit(3)
+            finally:
+                sock.close()
+          - "{{ postgresql_port }}"
+      changed_when: false
+      register: postgresql_port_check
+      failed_when: false
+
+    - name: Allow the port only when this component already owns the listener
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ postgresql_unit }}"]
+      when: postgresql_port_check.rc != 0
+      register: postgresql_existing_unit
+      changed_when: false
+      failed_when: false
+
+    - name: Reject a port held by another process
+      ansible.builtin.assert:
+        that:
+          - postgresql_port_check.rc == 0 or postgresql_existing_unit.stdout | default('') == 'active'
+        fail_msg: port_conflict
+        quiet: true
+
+    - name: Read the existing PostgreSQL data version
+      ansible.builtin.slurp:
+        src: "{{ postgresql_data_dir }}/PG_VERSION"
+      register: postgresql_data_version
+      failed_when: false
+
+    - name: Reject an unsupported PostgreSQL major version
+      ansible.builtin.assert:
+        that:
+          - >-
+            postgresql_data_version.content is not defined
+            or ((postgresql_data_version.content | b64decode | trim | int)
+                == (postgresql_version.split('.')[0] | int))
+        fail_msg: unsupported_postgresql_data_version
+        quiet: true

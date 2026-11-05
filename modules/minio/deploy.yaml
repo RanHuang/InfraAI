@@ -1,0 +1,11 @@
+- name: Download the pinned MinIO binaries
+  import_playbook: download.yaml
+
+- name: Validate the MinIO target
+  import_playbook: pre_check.yaml
+
+- name: Install MinIO
+  import_playbook: install.yaml
+
+- name: Verify MinIO
+  import_playbook: post_check.yaml

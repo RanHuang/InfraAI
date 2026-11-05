@@ -1,0 +1,33 @@
+- name: Verify the generic Redis service
+  hosts: redis
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require the Redis unit to be active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ redis_unit }}"]
+      register: redis_active
+      retries: 20
+      delay: 3
+      until: redis_active.stdout == 'active'
+      changed_when: false
+
+    - name: Require authenticated PING and expected configuration
+      ansible.builtin.shell: |
+        set -eu
+        . "{{ redis_connection_file }}"
+        cli() {
+          REDISCLI_AUTH="$REDIS_PASSWORD" \
+            "{{ redis_home }}/redis-cli" -h 127.0.0.1 -p "$REDIS_PORT" "$@"
+        }
+        test "$(cli PING)" = "PONG"
+        test "$(cli CONFIG GET maxmemory-policy | tail -1)" = "noeviction"
+        test "$(cli CONFIG GET appendonly | tail -1)" = "yes"
+      register: redis_check
+      retries: 10
+      delay: 3
+      until: redis_check.rc == 0
+      changed_when: false
+      no_log: true

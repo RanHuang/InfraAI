@@ -64,6 +64,19 @@ class ReleasePackageTests(unittest.TestCase):
         ):
             self.assertIn(expected, readme)
 
+    def test_readme_documents_cpu_observation_runtime(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("单节点 CPU", readme)
+        self.assertIn("Langfuse", readme)
+        self.assertIn("HTTP", readme)
+        self.assertIn("HTTPS", readme)
+        self.assertIn(
+            "GPU、CUDA、NVIDIA 和本地模型运行时依赖已从仓库移除", readme
+        )
+        self.assertNotIn(
+            "Langfuse 及其依赖的单节点 CPU 运行时迁移将在后续阶段", readme
+        )
+
     def test_active_documentation_states_gpu_cleanup_is_complete(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
@@ -77,7 +90,7 @@ class ReleasePackageTests(unittest.TestCase):
         for document in (readme, agents, environment):
             self.assertIn("CPU", document)
         self.assertIn("后续阶段", readme)
-        self.assertIn("next separate phase", environment)
+        self.assertIn("independent CPU infrastructure", environment)
         self.assertIn("separate phase", agents)
 
         for forbidden in (
@@ -151,6 +164,90 @@ class ReleasePackageTests(unittest.TestCase):
                     any(entry.startswith(prefix) for entry in entries),
                     f"archive contains development asset: {prefix}",
                 )
+            for required in (
+                f"{project_name}/modules/postgresql/deploy.yaml",
+                f"{project_name}/modules/postgresql/vars.yaml",
+                f"{project_name}/modules/postgresql/download.yaml",
+                f"{project_name}/modules/postgresql/pre_check.yaml",
+                f"{project_name}/modules/postgresql/install.yaml",
+                f"{project_name}/modules/postgresql/post_check.yaml",
+                f"{project_name}/modules/postgresql/uninstall.yaml",
+                f"{project_name}/modules/postgresql/template/start.sh.j2",
+                f"{project_name}/modules/postgresql/template/postgresql.service.j2",
+                f"{project_name}/modules/redis/deploy.yaml",
+                f"{project_name}/modules/redis/vars.yaml",
+                f"{project_name}/modules/redis/download.yaml",
+                f"{project_name}/modules/redis/install.yaml",
+                f"{project_name}/modules/redis/post_check.yaml",
+                f"{project_name}/modules/redis/uninstall.yaml",
+                f"{project_name}/modules/redis/template/redis.conf.j2",
+                f"{project_name}/modules/redis/template/redis.service.j2",
+                f"{project_name}/modules/clickhouse/deploy.yaml",
+                f"{project_name}/modules/clickhouse/vars.yaml",
+                f"{project_name}/modules/clickhouse/download.yaml",
+                f"{project_name}/modules/clickhouse/install.yaml",
+                f"{project_name}/modules/clickhouse/post_check.yaml",
+                f"{project_name}/modules/clickhouse/template/config.xml.j2",
+                f"{project_name}/modules/clickhouse/template/users.xml.j2",
+                f"{project_name}/modules/clickhouse/template/clickhouse.service.j2",
+                f"{project_name}/modules/minio/deploy.yaml",
+                f"{project_name}/modules/minio/vars.yaml",
+                f"{project_name}/modules/minio/download.yaml",
+                f"{project_name}/modules/minio/install.yaml",
+                f"{project_name}/modules/minio/post_check.yaml",
+                f"{project_name}/modules/minio/template/minio.service.j2",
+                f"{project_name}/modules/caddy/deploy.yaml",
+                f"{project_name}/modules/caddy/vars.yaml",
+                f"{project_name}/modules/caddy/download.yaml",
+                f"{project_name}/modules/caddy/install.yaml",
+                f"{project_name}/modules/caddy/post_check.yaml",
+                f"{project_name}/modules/caddy/template/Caddyfile.j2",
+                f"{project_name}/modules/caddy/template/start.sh.j2",
+                f"{project_name}/modules/caddy/template/caddy.service.j2",
+                f"{project_name}/modules/langfuse/deploy.yaml",
+                f"{project_name}/modules/langfuse/download.yaml",
+                f"{project_name}/modules/langfuse/pre_check.yaml",
+                f"{project_name}/modules/langfuse/install.yaml",
+                f"{project_name}/modules/langfuse/initialize.yaml",
+                f"{project_name}/modules/langfuse/start_langfuse.yaml",
+                f"{project_name}/modules/langfuse/post_check.yaml",
+                f"{project_name}/modules/langfuse/uninstall.yaml",
+                f"{project_name}/modules/langfuse/vars.yaml",
+                f"{project_name}/modules/langfuse/files/runtime.py",
+                f"{project_name}/modules/langfuse/files/check_trace.py",
+                f"{project_name}/modules/langfuse/template/container-start.sh.j2",
+                f"{project_name}/modules/langfuse/template/container.service.j2",
+                f"{project_name}/modules/langfuse/template/langfuse.caddy.j2",
+                f"{project_name}/modules/langfuse/template/runtime.env.j2",
+                f"{project_name}/utils/target/generate_secrets.py",
+                f"{project_name}/utils/target/render_file.py",
+                f"{project_name}/tools/langfuse/package_artifacts.py",
+            ):
+                self.assertIn(required, entries)
+            for forbidden in (
+                "/secrets.env",
+                "/web.env",
+                "/worker.env",
+                "/runtime.env",
+                "/postgresql.env",
+                "/minio.env",
+            ):
+                self.assertFalse(
+                    any(entry.endswith(forbidden) for entry in entries),
+                    f"archive contains generated runtime file: {forbidden}",
+                )
+            self.assertFalse(
+                any("/state/" in entry for entry in entries),
+                "archive contains runtime state",
+            )
+            self.assertFalse(
+                any("langfuse-artifacts" in entry for entry in entries),
+                "archive contains an artifact preparation directory",
+            )
+            self.assertFalse(
+                any("offline-output" in entry for entry in entries),
+                "archive contains an artifact preparation directory",
+            )
             self.assertFalse(
                 any("/__pycache__/" in entry for entry in entries),
                 "archive contains a Python bytecode cache",

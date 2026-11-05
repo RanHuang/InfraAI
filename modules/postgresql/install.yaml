@@ -1,0 +1,205 @@
+- name: Install the generic PostgreSQL service
+  hosts: postgresql
+  become: true
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  handlers:
+    - name: Restart PostgreSQL service
+      ansible.builtin.systemd_service:
+        name: "{{ postgresql_unit }}"
+        state: restarted
+        daemon_reload: true
+      when: postgresql_was_active.stdout | default('') == 'active'
+  tasks:
+    - name: Inspect the existing PostgreSQL unit
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ postgresql_unit }}"]
+      register: postgresql_was_active
+      changed_when: false
+      failed_when: false
+
+    - name: Create PostgreSQL directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ postgresql_home }}", mode: "0700" }
+        - { path: "{{ postgresql_cache_dir }}", mode: "0700" }
+
+    - name: Inspect the PostgreSQL data directory
+      ansible.builtin.stat:
+        path: "{{ postgresql_data_dir }}"
+      register: postgresql_data_state
+
+    - name: Create the PostgreSQL data directory on first deployment
+      ansible.builtin.file:
+        path: "{{ postgresql_data_dir }}"
+        state: directory
+        owner: "{{ postgresql_uid }}"
+        group: "{{ postgresql_gid }}"
+        mode: "0700"
+      when: not postgresql_data_state.stat.exists
+
+    - name: Detect the Docker binary
+      ansible.builtin.command:
+        argv: [sh, -c, "command -v docker"]
+      changed_when: false
+      register: postgresql_docker_lookup
+
+    - name: Record the Docker binary path
+      ansible.builtin.set_fact:
+        postgresql_docker_bin: "{{ postgresql_docker_lookup.stdout | trim | default('/usr/bin/docker', true) }}"
+
+    - name: Install target-side helpers
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../utils/target/{{ item }}"
+        dest: "{{ postgresql_home }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - generate_secrets.py
+        - render_file.py
+
+    - name: Generate PostgreSQL secrets on first deployment
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ postgresql_home }}/generate_secrets.py"
+          - "{{ postgresql_secrets_file }}"
+          - --profile
+          - postgresql
+        creates: "{{ postgresql_secrets_file }}"
+      no_log: true
+
+    - name: Validate the PostgreSQL secrets file
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ postgresql_home }}/generate_secrets.py"
+          - "{{ postgresql_secrets_file }}"
+          - --profile
+          - postgresql
+          - --validate
+      changed_when: false
+      no_log: true
+
+    - name: Render the PostgreSQL container environment
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ postgresql_home }}/render_file.py"
+          - --secrets
+          - "{{ postgresql_secrets_file }}"
+          - --output
+          - "{{ postgresql_env_file }}"
+          - POSTGRES_USER=@POSTGRES_ADMIN_USER
+          - POSTGRES_PASSWORD=@POSTGRES_ADMIN_PASSWORD
+          - POSTGRES_DB={{ postgresql_admin_database }}
+      register: postgresql_env_render
+      changed_when: "'\"changed\": true' in postgresql_env_render.stdout"
+      no_log: true
+      notify: Restart PostgreSQL service
+
+    - name: Render the PostgreSQL start script
+      ansible.builtin.template:
+        src: template/start.sh.j2
+        dest: "{{ postgresql_home }}/start.sh"
+        owner: root
+        group: root
+        mode: "0700"
+      vars:
+        docker_bin: "{{ postgresql_docker_bin }}"
+        container: "{{ postgresql_container }}"
+        env_file: "{{ postgresql_env_file }}"
+        data_dir: "{{ postgresql_data_dir }}"
+        image: "{{ postgresql_image }}"
+        port: "{{ postgresql_port }}"
+      notify: Restart PostgreSQL service
+
+    - name: Inspect the PostgreSQL image
+      ansible.builtin.command:
+        argv: [docker, image, inspect, "{{ postgresql_image }}"]
+      register: postgresql_image_check
+      changed_when: false
+      failed_when: false
+
+    - name: Transfer the PostgreSQL image archive
+      ansible.builtin.copy:
+        src: "{{ download_dir }}/{{ postgresql_pkg }}"
+        dest: "{{ postgresql_cache_dir }}/{{ postgresql_pkg }}"
+        mode: "0600"
+      when: postgresql_image_check.rc != 0
+
+    - name: Load the PostgreSQL image
+      ansible.builtin.command:
+        argv:
+          - docker
+          - load
+          - --input
+          - "{{ postgresql_cache_dir }}/{{ postgresql_pkg }}"
+      when: postgresql_image_check.rc != 0
+
+    - name: Verify the PostgreSQL image after loading
+      ansible.builtin.command:
+        argv: [docker, image, inspect, "{{ postgresql_image }}"]
+      changed_when: false
+
+    - name: Render the PostgreSQL systemd unit
+      ansible.builtin.template:
+        src: template/postgresql.service.j2
+        dest: "/etc/systemd/system/{{ postgresql_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        docker_bin: "{{ postgresql_docker_bin }}"
+        container: "{{ postgresql_container }}"
+        home: "{{ postgresql_home }}"
+      notify: Restart PostgreSQL service
+
+    - name: Render the PostgreSQL connection contract
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ postgresql_home }}/render_file.py"
+          - --secrets
+          - "{{ postgresql_secrets_file }}"
+          - --output
+          - "{{ postgresql_connection_file }}"
+          - POSTGRES_HOST=127.0.0.1
+          - "POSTGRES_PORT={{ postgresql_port }}"
+          - POSTGRES_ADMIN_USER=@POSTGRES_ADMIN_USER
+          - POSTGRES_ADMIN_PASSWORD=@POSTGRES_ADMIN_PASSWORD
+          - "POSTGRES_ADMIN_DATABASE={{ postgresql_admin_database }}"
+      register: postgresql_connection_render
+      changed_when: "'\"changed\": true' in postgresql_connection_render.stdout"
+      no_log: true
+
+    - name: Start PostgreSQL
+      ansible.builtin.systemd_service:
+        name: "{{ postgresql_unit }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Wait for PostgreSQL readiness
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ postgresql_container }}"
+          - pg_isready
+          - -U
+          - "{{ postgresql_admin_user }}"
+          - -p
+          - "{{ postgresql_port }}"
+      register: postgresql_ready
+      retries: 60
+      delay: 3
+      until: postgresql_ready.rc == 0
+      changed_when: false

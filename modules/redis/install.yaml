@@ -1,0 +1,166 @@
+- name: Install the generic Redis service
+  hosts: redis
+  become: true
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  handlers:
+    - name: Restart Redis service
+      ansible.builtin.systemd_service:
+        name: "{{ redis_unit }}"
+        state: restarted
+        daemon_reload: true
+      when: redis_was_active.stdout | default('') == 'active'
+  tasks:
+    - name: Inspect the existing Redis unit
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ redis_unit }}"]
+      register: redis_was_active
+      changed_when: false
+      failed_when: false
+
+    - name: Create Redis directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ redis_deploy_dir }}", mode: "0755" }
+        - { path: "{{ redis_config_dir }}", mode: "0700" }
+        - { path: "{{ redis_data_dir }}", mode: "0700" }
+        - { path: "{{ redis_log_dir }}", mode: "0700" }
+
+    - name: Load existing Redis version state
+      ansible.builtin.stat:
+        path: "{{ redis_deploy_dir }}/redis-server"
+      register: redis_binary
+
+    - name: Install the Redis native binaries
+      ansible.builtin.unarchive:
+        src: "{{ download_dir }}/{{ redis_pkg }}"
+        dest: "{{ redis_deploy_dir }}"
+        remote_src: false
+        owner: root
+        group: root
+        mode: "0755"
+      when: not redis_binary.stat.exists
+
+    - name: Point the stable Redis home at the installed version
+      ansible.builtin.file:
+        src: "{{ redis_deploy_dir }}"
+        dest: "{{ redis_home }}"
+        state: link
+        force: true
+
+    - name: Install target-side helpers
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../utils/target/{{ item }}"
+        dest: "{{ redis_config_dir }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - generate_secrets.py
+        - render_file.py
+
+    - name: Generate Redis secrets on first deployment
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ redis_config_dir }}/generate_secrets.py"
+          - "{{ redis_secrets_file }}"
+          - --profile
+          - redis
+        creates: "{{ redis_secrets_file }}"
+      no_log: true
+
+    - name: Validate the Redis secrets file
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ redis_config_dir }}/generate_secrets.py"
+          - "{{ redis_secrets_file }}"
+          - --profile
+          - redis
+          - --validate
+      changed_when: false
+      no_log: true
+
+    - name: Render the Redis configuration template
+      ansible.builtin.template:
+        src: template/redis.conf.j2
+        dest: "{{ redis_config_template }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Render the Redis configuration with its secret
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ redis_config_dir }}/render_file.py"
+          - --mode
+          - template
+          - --template
+          - "{{ redis_config_template }}"
+          - --secrets
+          - "{{ redis_secrets_file }}"
+          - --output
+          - "{{ redis_config_file }}"
+          - --file-mode
+          - "0600"
+          - __TARGET_REDIS_PASSWORD__=@REDIS_PASSWORD
+      register: redis_config_render
+      changed_when: "'\"changed\": true' in redis_config_render.stdout"
+      no_log: true
+      notify: Restart Redis service
+
+    - name: Render the Redis systemd unit
+      ansible.builtin.template:
+        src: template/redis.service.j2
+        dest: "/etc/systemd/system/{{ redis_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        home: "{{ redis_home }}"
+        config_file: "{{ redis_config_file }}"
+      notify: Restart Redis service
+
+    - name: Render the Redis connection contract
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ redis_config_dir }}/render_file.py"
+          - --secrets
+          - "{{ redis_secrets_file }}"
+          - --output
+          - "{{ redis_connection_file }}"
+          - REDIS_HOST=127.0.0.1
+          - "REDIS_PORT={{ redis_port }}"
+          - REDIS_PASSWORD=@REDIS_PASSWORD
+      register: redis_connection_render
+      changed_when: "'\"changed\": true' in redis_connection_render.stdout"
+      no_log: true
+
+    - name: Start Redis
+      ansible.builtin.systemd_service:
+        name: "{{ redis_unit }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Wait for Redis to answer PING
+      ansible.builtin.shell: |
+        set -eu
+        . "{{ redis_connection_file }}"
+        REDISCLI_AUTH="$REDIS_PASSWORD" \
+          "{{ redis_home }}/redis-cli" -h 127.0.0.1 -p "$REDIS_PORT" PING
+      register: redis_ping
+      retries: 30
+      delay: 2
+      until: redis_ping.stdout | trim == 'PONG'
+      changed_when: false
+      no_log: true

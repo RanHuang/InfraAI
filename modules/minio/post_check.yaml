@@ -1,0 +1,40 @@
+- name: Verify the generic MinIO service
+  hosts: minio
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require the MinIO unit to be active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ minio_unit }}"]
+      register: minio_active
+      retries: 20
+      delay: 3
+      until: minio_active.stdout == 'active'
+      changed_when: false
+
+    - name: Require the MinIO health endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ minio_api_port }}/minio/health/ready"
+        status_code: 200
+      register: minio_ready
+      retries: 20
+      delay: 3
+      until: minio_ready.status == 200
+
+    - name: Require authenticated MinIO administration
+      ansible.builtin.shell: |
+        set -eu
+        . "{{ minio_connection_file }}"
+        config_dir="$(mktemp -d)"
+        trap 'rm -rf "$config_dir"' EXIT
+        "$MINIO_MC_BIN" --config-dir "$config_dir" alias set local \
+          "$MINIO_ENDPOINT" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
+        "$MINIO_MC_BIN" --config-dir "$config_dir" admin info local >/dev/null
+      register: minio_admin_check
+      retries: 10
+      delay: 3
+      until: minio_admin_check.rc == 0
+      changed_when: false
+      no_log: true

@@ -1,0 +1,86 @@
+- name: Reject an empty Caddy inventory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require at least one Caddy node
+      ansible.builtin.assert:
+        that:
+          - groups.get('caddy', []) | length >= 1
+        fail_msg: Caddy requires at least one configured node
+        quiet: true
+
+- name: Validate the Caddy target and offline archive
+  hosts: caddy
+  become: true
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require a Linux x86_64 target
+      ansible.builtin.assert:
+        that:
+          - ansible_system == 'Linux'
+          - ansible_architecture == 'x86_64'
+          - data_dirs | length > 0
+        fail_msg: Unsupported Caddy target
+        quiet: true
+
+    - name: Validate the local Caddy archive
+      ansible.builtin.stat:
+        path: "{{ download_dir }}/{{ caddy_pkg }}"
+        checksum_algorithm: sha256
+        get_checksum: true
+      delegate_to: localhost
+      become: false
+      register: caddy_local_artifact
+
+    - name: Require a valid offline Caddy archive
+      ansible.builtin.assert:
+        that:
+          - caddy_local_artifact.stat.exists
+          - caddy_local_artifact.stat.checksum == caddy_sha256
+        fail_msg: Missing or invalid Caddy image archive
+        quiet: true
+
+    - name: Check Caddy entrypoint ports
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -c
+          - |
+            import socket
+            import sys
+            sock = socket.socket()
+            try:
+                sock.bind(("0.0.0.0", int(sys.argv[1])))
+            except OSError:
+                sys.exit(3)
+            finally:
+                sock.close()
+          - "{{ item }}"
+      loop:
+        - "{{ caddy_entry_http_port }}"
+        - "{{ caddy_entry_https_port }}"
+      changed_when: false
+      register: caddy_port_checks
+      failed_when: false
+
+    - name: Allow the ports only when this component already owns the listener
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ caddy_unit }}"]
+      when: caddy_port_checks.results | selectattr('rc', 'ne', 0) | list | length > 0
+      register: caddy_existing_unit
+      changed_when: false
+      failed_when: false
+
+    - name: Reject ports held by another process
+      ansible.builtin.assert:
+        that:
+          - >-
+            (caddy_port_checks.results | selectattr('rc', 'ne', 0) | list | length == 0)
+            or (caddy_existing_unit.stdout | default('') == 'active')
+        fail_msg: port_conflict
+        quiet: true

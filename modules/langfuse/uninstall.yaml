@@ -1,0 +1,71 @@
+- name: Remove Langfuse units without touching persistent data
+  hosts: langfuse
+  become: true
+  gather_facts: false
+  vars:
+    langfuse_enable_uninstall: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require explicit uninstall enablement
+      ansible.builtin.meta: end_play
+      when: not langfuse_enable_uninstall
+
+    - name: Inspect Langfuse units
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ item }}"]
+      loop:
+        - "{{ langfuse_worker_unit }}"
+        - "{{ langfuse_web_unit }}"
+      register: langfuse_unit_states
+      changed_when: false
+      failed_when: false
+
+    - name: Stop and disable active Langfuse units
+      ansible.builtin.systemd_service:
+        name: "{{ item.item }}"
+        enabled: false
+        state: stopped
+      loop: "{{ langfuse_unit_states.results }}"
+      when: item.stdout == "active"
+
+    - name: Remove Langfuse unit files
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ item }}"
+        state: absent
+      loop:
+        - "{{ langfuse_worker_unit }}"
+        - "{{ langfuse_web_unit }}"
+
+    - name: Inspect Langfuse containers
+      ansible.builtin.command:
+        argv: [docker, container, inspect, "{{ item }}"]
+      loop:
+        - "{{ langfuse_worker_container }}"
+        - "{{ langfuse_web_container }}"
+      register: langfuse_containers
+      changed_when: false
+      failed_when: false
+
+    - name: Remove Langfuse containers
+      ansible.builtin.command:
+        argv: [docker, rm, -f, "{{ item.item }}"]
+      loop: "{{ langfuse_containers.results }}"
+      when: item.rc == 0
+      changed_when: true
+
+    - name: Remove the Langfuse Caddy site snippet
+      ansible.builtin.file:
+        path: "{{ langfuse_caddy_site_file }}"
+        state: absent
+
+    - name: Reload Caddy after removing the site snippet
+      ansible.builtin.command:
+        argv: [systemctl, restart, caddy.service]
+      register: langfuse_caddy_restart
+      changed_when: true
+      failed_when: false
+
+    - name: Reload systemd after removing units
+      ansible.builtin.systemd_service:
+        daemon_reload: true

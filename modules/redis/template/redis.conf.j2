@@ -1,0 +1,12 @@
+bind 0.0.0.0
+port {{ redis_port }}
+protected-mode yes
+daemonize no
+dir {{ redis_data_dir }}
+appendonly yes
+appendfsync everysec
+maxmemory {{ redis_maxmemory }}
+maxmemory-policy noeviction
+requirepass __TARGET_REDIS_PASSWORD__
+logfile {{ redis_log_dir }}/redis.log
+save 3600 1

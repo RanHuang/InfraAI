@@ -1,0 +1,48 @@
+- name: Remove the Caddy unit without touching persistent state
+  hosts: caddy
+  become: true
+  gather_facts: false
+  vars:
+    caddy_enable_uninstall: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require explicit uninstall enablement
+      ansible.builtin.meta: end_play
+      when: not caddy_enable_uninstall
+
+    - name: Inspect the Caddy unit
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ caddy_unit }}"]
+      register: caddy_unit_state
+      changed_when: false
+      failed_when: false
+
+    - name: Stop and disable the Caddy unit
+      ansible.builtin.systemd_service:
+        name: "{{ caddy_unit }}"
+        enabled: false
+        state: stopped
+      when: caddy_unit_state.stdout == 'active'
+
+    - name: Remove the Caddy unit file
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ caddy_unit }}"
+        state: absent
+
+    - name: Inspect the Caddy container
+      ansible.builtin.command:
+        argv: [docker, container, inspect, "{{ caddy_container }}"]
+      register: caddy_container_state
+      changed_when: false
+      failed_when: false
+
+    - name: Remove the Caddy container
+      ansible.builtin.command:
+        argv: [docker, rm, -f, "{{ caddy_container }}"]
+      when: caddy_container_state.rc == 0
+      changed_when: true
+
+    - name: Reload systemd after removing the unit
+      ansible.builtin.systemd_service:
+        daemon_reload: true

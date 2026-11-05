@@ -1,0 +1,10 @@
+{% set tls = (tls_enabled | string | lower) == 'true' %}
+{% if tls %}
+https://{{ domain }}:{{ https_port }} {
+{% else %}
+http://{{ domain }}:{{ http_port }} {
+{% endif %}
+    handle {{ base_path }}* {
+        reverse_proxy 127.0.0.1:{{ web_port }}
+    }
+}

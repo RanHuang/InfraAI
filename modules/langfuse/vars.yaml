@@ -1,0 +1,43 @@
+# Langfuse application component. Data services are independent components.
+langfuse_version: "4.72.0"
+langfuse_pkg: langfuse-images-x86_64-4.72.0.tar.gz
+langfuse_sha256: "081e5f00f155f12d3763d8056463e07bbef8ea27de7d554316e79b75ea795825"
+langfuse_web_image: "langfuse/langfuse:4.72.0-subpath"
+langfuse_worker_image: "langfuse/langfuse-worker:4.72.0"
+langfuse_base_path: /langfuse
+
+langfuse_config: "{{ langfuse_defaults | combine(langfuse_settings | default({})) }}"
+langfuse_domain: "{{ langfuse_config.domain }}"
+langfuse_tls_enabled: "{{ langfuse_config.tls_enabled }}"
+langfuse_web_port: "{{ langfuse_config.web_port }}"
+langfuse_worker_port: "{{ langfuse_config.worker_port }}"
+
+langfuse_home: "{{ base_deploy_dir }}/langfuse"
+langfuse_state_dir: "{{ langfuse_home }}/state"
+langfuse_cache_dir: "{{ base_tmp_dir | default(base_deploy_dir ~ '/tmp') }}/langfuse"
+langfuse_secrets_file: "{{ langfuse_home }}/secrets.env"
+langfuse_runtime_env: "{{ langfuse_home }}/runtime.env"
+langfuse_web_env: "{{ langfuse_home }}/web.env"
+langfuse_worker_env: "{{ langfuse_home }}/worker.env"
+langfuse_web_container: langfuse-web
+langfuse_worker_container: langfuse-worker
+langfuse_web_unit: langfuse-web.service
+langfuse_worker_unit: langfuse-worker.service
+
+langfuse_postgresql_connection: "{{ base_deploy_dir }}/postgresql/connection.env"
+langfuse_redis_connection: "{{ base_deploy_dir }}/redis/connection.env"
+langfuse_clickhouse_connection: "{{ base_deploy_dir }}/clickhouse/connection.env"
+langfuse_minio_connection: "{{ base_deploy_dir }}/minio/connection.env"
+langfuse_postgresql_container: postgresql
+
+langfuse_caddy_sites_dir: "{{ base_deploy_dir }}/caddy/sites.d"
+langfuse_caddy_site_file: "{{ langfuse_caddy_sites_dir }}/langfuse.caddy"
+
+langfuse_public_port_suffix: >-
+  {{ '' if (langfuse_config.tls_enabled and langfuse_config.https_port == 443)
+     or (not langfuse_config.tls_enabled and langfuse_config.http_port == 80)
+     else ':' ~ (langfuse_config.https_port if langfuse_config.tls_enabled
+                 else langfuse_config.http_port) }}
+langfuse_public_url: "{{ ('https://' if langfuse_config.tls_enabled else 'http://') ~ langfuse_config.domain ~ langfuse_public_port_suffix ~ langfuse_base_path }}"
+
+langfuse_deployed_versions_file: "{{ langfuse_state_dir }}/deployed-versions.json"

@@ -1,0 +1,35 @@
+- name: Remove the MinIO unit without touching persistent data
+  hosts: minio
+  become: true
+  gather_facts: false
+  vars:
+    minio_enable_uninstall: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require explicit uninstall enablement
+      ansible.builtin.meta: end_play
+      when: not minio_enable_uninstall
+
+    - name: Inspect the MinIO unit
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ minio_unit }}"]
+      register: minio_unit_state
+      changed_when: false
+      failed_when: false
+
+    - name: Stop and disable the MinIO unit
+      ansible.builtin.systemd_service:
+        name: "{{ minio_unit }}"
+        enabled: false
+        state: stopped
+      when: minio_unit_state.stdout == 'active'
+
+    - name: Remove the MinIO unit file
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ minio_unit }}"
+        state: absent
+
+    - name: Reload systemd after removing the unit
+      ansible.builtin.systemd_service:
+        daemon_reload: true

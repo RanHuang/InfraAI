@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+exec {{ docker_bin }} run --rm --pull=never \
+  --name {{ container_name }} \
+{% for arg in container_args %}
+  {{ arg | quote }} \
+{% endfor %}
+  {{ image }}{% for arg in command_args %} {{ arg | quote }}{% endfor %}

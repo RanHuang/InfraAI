@@ -1,0 +1,48 @@
+- name: Remove the PostgreSQL unit without touching persistent data
+  hosts: postgresql
+  become: true
+  gather_facts: false
+  vars:
+    postgresql_enable_uninstall: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require explicit uninstall enablement
+      ansible.builtin.meta: end_play
+      when: not postgresql_enable_uninstall
+
+    - name: Inspect the PostgreSQL unit
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ postgresql_unit }}"]
+      register: postgresql_unit_state
+      changed_when: false
+      failed_when: false
+
+    - name: Stop and disable the PostgreSQL unit
+      ansible.builtin.systemd_service:
+        name: "{{ postgresql_unit }}"
+        enabled: false
+        state: stopped
+      when: postgresql_unit_state.stdout == 'active'
+
+    - name: Remove the PostgreSQL unit file
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ postgresql_unit }}"
+        state: absent
+
+    - name: Inspect the PostgreSQL container
+      ansible.builtin.command:
+        argv: [docker, container, inspect, "{{ postgresql_container }}"]
+      register: postgresql_container_state
+      changed_when: false
+      failed_when: false
+
+    - name: Remove the PostgreSQL container
+      ansible.builtin.command:
+        argv: [docker, rm, -f, "{{ postgresql_container }}"]
+      when: postgresql_container_state.rc == 0
+      changed_when: true
+
+    - name: Reload systemd after removing the unit
+      ansible.builtin.systemd_service:
+        daemon_reload: true

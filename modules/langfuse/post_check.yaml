@@ -1,0 +1,88 @@
+- name: Verify the Langfuse application
+  hosts: langfuse
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Verify every Langfuse unit is active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ item }}"]
+      loop:
+        - "{{ langfuse_web_unit }}"
+        - "{{ langfuse_worker_unit }}"
+      changed_when: false
+
+    - name: Verify dependency services and initialization
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/runtime.py"
+          - wait
+          - application-dependencies
+      changed_when: false
+      no_log: true
+
+    - name: Verify Langfuse Web and Worker protocols
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/runtime.py"
+          - probe
+          - all
+      changed_when: false
+      no_log: true
+
+    - name: Verify the HTTP entrypoint
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/runtime.py"
+          - check-endpoint
+          - --mode
+          - http
+      when: not langfuse_config.tls_enabled
+      changed_when: false
+
+    - name: Verify the HTTPS entrypoint when enabled
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/runtime.py"
+          - check-endpoint
+          - --mode
+          - https
+      when: langfuse_config.tls_enabled
+      changed_when: false
+
+    - name: Submit and retrieve root and child spans through Caddy
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ langfuse_home }}/check_trace.py"
+          - --url
+          - "{{ langfuse_public_url }}"
+          - --secrets-file
+          - "{{ langfuse_secrets_file }}"
+          - --state-file
+          - "{{ langfuse_state_dir }}/post-check-trace.json"
+          - --timeout
+          - "120"
+      changed_when: false
+      no_log: true
+
+    - name: Record the successfully deployed versions
+      ansible.builtin.copy:
+        content: |
+          {{ {
+            "postgresql_version": "16.15",
+            "clickhouse_version": "26.4.5.143",
+            "redis_version": "8.10.2",
+            "minio_version": "RELEASE.2025-09-07T16-13-09Z",
+            "langfuse_version": langfuse_version,
+            "caddy_version": "2.10.2",
+          } | to_nice_json }}
+        dest: "{{ langfuse_deployed_versions_file }}"
+        owner: root
+        group: root
+        mode: "0600"

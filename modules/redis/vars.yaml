@@ -1,0 +1,17 @@
+# Generic single-node Redis service.
+redis_version: "8.10.2"
+redis_pkg: redis-server-x86_64-8.10.2.tar.gz
+redis_sha256: "5abd7af12a678ba8820991978cb0d08cacd99173e2df27425cbb8ed14f704123"
+redis_port: 6380
+redis_maxmemory: 2gb
+
+redis_home: "{{ base_deploy_dir }}/redis"
+redis_deploy_dir: "{{ base_deploy_dir }}/redis-{{ redis_version }}"
+redis_config_dir: "{{ base_deploy_dir }}/redis-config"
+redis_data_dir: "{{ data_dirs[0] }}/redis"
+redis_log_dir: "{{ base_log_dir | default(base_deploy_dir ~ '/log') }}/redis"
+redis_secrets_file: "{{ redis_config_dir }}/secrets.env"
+redis_config_file: "{{ redis_config_dir }}/redis.conf"
+redis_config_template: "{{ redis_config_dir }}/redis.conf.template"
+redis_connection_file: "{{ redis_home }}/connection.env"
+redis_unit: redis.service

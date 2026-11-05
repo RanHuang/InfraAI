@@ -16,9 +16,9 @@ NOTICE "CPU Archicture: $ARCH"
 mkdir -pv $DEPLOY_ROOT/packages
 
 if [ $ARCH == "x86_64" ]; then
-  python_pkg_name="python-3.12.11-manylinux_2_28-x86_64.tar.gz"
+  python_pkg_name="python-3.12.11-manylinux2014-x86_64.tar.gz"
 elif [ $ARCH == "aarch64" ]; then
-  python_pkg_name="python-3.12.11-manylinux_2_28-aarch64.tar.gz"
+  python_pkg_name="python-3.12.11-manylinux2014-aarch64.tar.gz"
 else
     ERROR "Unsupported arch $ARCH"
     exit 1
