@@ -23,10 +23,9 @@ configuration from `ansible/ansible.cfg.tpl`.
 Run the existing scripts from the repository root in this order:
 
 1. Set the target nodes and data directories in `conf.yaml`.
-2. Run `python3 config/configure.py` to prepare inventory values for supported
-   base, Docker, and registry configuration.
-3. Run `bash ansible/config_ansible_cfg.sh` to generate the local Ansible
-   configuration.
+2. Run `bash configure.sh` to prepare inventory values for supported base,
+   Docker, and registry configuration, generate the inventory, and configure
+   the local Ansible client.
 4. Run `bash download.sh` to execute `download.yaml` for each enabled module
    that supplies one.
 5. Run `bash install.sh` to iterate `modules.list` and run each enabled

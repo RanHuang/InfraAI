@@ -36,12 +36,11 @@ Review `modules.list` without changing its enabled component order.
 ## 3. Prepare Ansible
 
 ```bash
-python3 config/configure.py
-bash ansible/config_ansible_cfg.sh
+bash configure.sh
 ```
 
-Confirm that the generated inventory represents the intended single test
-node before continuing.
+This generates the inventory and configures Ansible. Confirm that the generated
+inventory represents the intended single test node before continuing.
 
 ## 4. Download Offline Artifacts
 

@@ -25,9 +25,8 @@ environment-specific paths in this guide or its test records.
 ## Configuration
 
 Set the deployment node and data-disk mount path only in the local
-`conf.yaml`. Run `python3 config/configure.py` to generate the inventory
-inputs, then run `bash ansible/config_ansible_cfg.sh` before invoking download
-or install scripts.
+`conf.yaml`. Run `bash configure.sh` to generate the inventory and configure
+Ansible before invoking download or install scripts.
 
 ## Validation Boundaries
 
