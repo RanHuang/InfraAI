@@ -97,4 +97,3 @@ InfraAI 将重新定位为单节点 CPU 机器上的 AI Agent 开发基础设施
 1. 删除所有 GPU 依赖组件、脚本、inventory 引用和文档信息。
 2. 以单节点 CPU 为约束迁入系统初始化、Docker、Python 环境和 Langfuse 所需依赖。
 3. 为新运行组件分别编写知识卡、离线物料校验和部署回归验证。
-
