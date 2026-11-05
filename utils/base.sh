@@ -13,4 +13,4 @@ source $BASE_DIR/utils/env.sh
 source $BASE_DIR/utils/log.sh
 
 # 部署包下载地址
-DOWNLOAD_URL="https://dev.tos-cn-beijing.ivolces.com"
+DOWNLOAD_URL="https://auto-deploy.tos-cn-beijing.ivolces.com/infra"
