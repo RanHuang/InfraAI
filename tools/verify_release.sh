@@ -28,7 +28,7 @@ entries=$(tar tzf "$package")
 violations=0
 
 while IFS= read -r entry; do
-    if [[ "$entry" == *"//"* || "$entry" =~ (^|/)(\.|\.\.)(/|$) ]]; then
+    if [[ "$entry" == /* || "$entry" == *"//"* || "$entry" =~ (^|/)(\.|\.\.)(/|$) ]]; then
         echo "[verify] ERROR: noncanonical release asset path: $entry" >&2
         violations=1
     fi

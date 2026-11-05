@@ -88,6 +88,26 @@ class ReleasePackageTests(unittest.TestCase):
                     else:
                         self.assertNotEqual(result.returncode, 0, result.stdout)
 
+    def test_release_verifier_rejects_absolute_archive_member_path(self):
+        project_name = ROOT.name
+        verifier = ROOT / "tools" / "verify_release.sh"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive_path = Path(temp_dir) / "absolute-path.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                content = b"controlled archive content"
+                member = tarfile.TarInfo(f"/{project_name}/package.sh")
+                member.size = len(content)
+                archive.addfile(member, io.BytesIO(content))
+
+            result = subprocess.run(
+                ["bash", str(verifier), str(archive_path)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+
     def test_release_verifier_checks_all_development_asset_prefixes(self):
         verifier = (ROOT / "tools" / "verify_release.sh").read_text(encoding="utf-8")
         for expected in (
