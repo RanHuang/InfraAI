@@ -10,6 +10,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def test_agent_governance_references_existing_project_documents(self):
+        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        for path in (
+            "tools/verify_release.sh",
+            "docs/_template/component.md",
+            "docs/guides/ansible-conventions.md",
+            "docs/guides/offline-packaging.md",
+            "docs/guides/test-environment.md",
+        ):
+            self.assertIn(path, agents)
+            self.assertTrue((ROOT / path).is_file(), path)
+
     def test_package_archive_excludes_development_assets_and_python_caches(self):
         version = f"test-{uuid.uuid4().hex}"
         project_name = ROOT.name
