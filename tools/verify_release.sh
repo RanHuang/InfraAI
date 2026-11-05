@@ -27,6 +27,13 @@ fi
 entries=$(tar tzf "$package")
 violations=0
 
+while IFS= read -r entry; do
+    if [[ "$entry" == *"//"* || "$entry" =~ (^|/)(\.|\.\.)(/|$) ]]; then
+        echo "[verify] ERROR: noncanonical release asset path: $entry" >&2
+        violations=1
+    fi
+done <<< "$entries"
+
 for prefix in "${DENY_PREFIXES[@]}"; do
     if printf '%s\n' "$entries" | grep -Fq "$prefix"; then
         echo "[verify] ERROR: forbidden release asset: $prefix" >&2

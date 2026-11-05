@@ -1,3 +1,5 @@
+import io
+import tempfile
 import unittest
 from pathlib import Path
 import subprocess
@@ -12,6 +14,11 @@ class ReleasePackageTests(unittest.TestCase):
         version = f"test-{uuid.uuid4().hex}"
         project_name = ROOT.name
         package = ROOT / f"{project_name}-{version}.tar.gz"
+        current_revision = ROOT / "current_revision"
+        had_current_revision = current_revision.exists()
+        original_current_revision = (
+            current_revision.read_bytes() if had_current_revision else None
+        )
         try:
             subprocess.run(
                 ["bash", "package.sh", version],
@@ -42,6 +49,44 @@ class ReleasePackageTests(unittest.TestCase):
             )
         finally:
             package.unlink(missing_ok=True)
+            if had_current_revision:
+                current_revision.write_bytes(original_current_revision)
+            else:
+                current_revision.unlink(missing_ok=True)
+
+    def test_release_verifier_accepts_clean_and_rejects_forbidden_and_malformed_paths(
+        self,
+    ):
+        project_name = ROOT.name
+        verifier = ROOT / "tools" / "verify_release.sh"
+        cases = (
+            ("clean", f"{project_name}/package.sh", 0),
+            ("forbidden", f"{project_name}/docs/secret.md", 1),
+            ("duplicate separator", f"{project_name}//docs/secret.md", 1),
+            ("dot segment", f"{project_name}/./docs/secret.md", 1),
+            ("parent segment", f"{project_name}/../docs/secret.md", 1),
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            for name, member_name, expected_status in cases:
+                archive_path = Path(temp_dir) / f"{name}.tar.gz"
+                with tarfile.open(archive_path, "w:gz") as archive:
+                    content = b"controlled archive content"
+                    member = tarfile.TarInfo(member_name)
+                    member.size = len(content)
+                    archive.addfile(member, io.BytesIO(content))
+
+                result = subprocess.run(
+                    ["bash", str(verifier), str(archive_path)],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                )
+
+                with self.subTest(name=name):
+                    if expected_status == 0:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                    else:
+                        self.assertNotEqual(result.returncode, 0, result.stdout)
 
     def test_release_verifier_checks_all_development_asset_prefixes(self):
         verifier = (ROOT / "tools" / "verify_release.sh").read_text(encoding="utf-8")
