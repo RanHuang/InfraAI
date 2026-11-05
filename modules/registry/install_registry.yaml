@@ -8,8 +8,9 @@
     file:
       path: '{{item}}'
       state: directory
-      owner: '{{ansible_user}}'
-      group: '{{ansible_user}}'
+      owner: root
+      group: root
+      mode: "0700"
     become: true
     with_items:
     - '{{ registry_data_dir }}'
@@ -18,6 +19,10 @@
     file:
       path: '{{item}}'
       state: directory
+      owner: root
+      group: root
+      mode: "0700"
+    become: true
     with_items:
     - '{{registry_deploy_dir}}'
 
@@ -26,11 +31,16 @@
       src: "{{registry_deploy_dir}}"
       dest: "{{registry_home}}"
       state: link
+    become: true
 
-  - name: Transport htpasswd
+  - name: Transport Registry binary
     unarchive:
       src: "{{ download_dir }}/{{ item }}"
       dest: "{{ registry_home }}"
+      owner: root
+      group: root
+      mode: "0755"
+    become: true
     with_items:
     - "{{ registry_pkg }}"
 
@@ -39,20 +49,30 @@
       src: template/{{item}}
       dest: "{{registry_home}}/"
       mode: "0754"
+      owner: root
+      group: root
     with_items:
     - start.sh
+    become: true
 
   - name: Upload config file
     template:
       src: template/{{ item }}
       dest: "{{registry_home}}/"
+      owner: root
+      group: root
+      mode: "0600"
     with_items:
     - config.yml
+    become: true
 
   - name: Transport systemd service
     template:
       src: template/{{item}}
       dest: /lib/systemd/system/
+      owner: root
+      group: root
+      mode: "0644"
     become: true
     with_items:
     - registry.service
@@ -61,6 +81,6 @@
     systemd:
       name: registry.service
       enabled: true
-      state: started
+      state: restarted
       daemon-reload: true
     become: true

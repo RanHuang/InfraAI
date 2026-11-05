@@ -3,16 +3,12 @@
 
 import argparse
 import getpass
-import socket,random
+import socket
 from config import DEPLOY_ROOT_PATH
 from config.logger import logger
 from config.load_conf import GlobalConf
 from config.conf_ansible import ConfAnsibleInventory
 from config.langfuse import normalize_langfuse
-
-
-# 固定随机数种子，支持重入执行
-random.seed(socket.gethostname())
 
 
 class ConfigureAnsibleInventory:
@@ -58,11 +54,12 @@ class ConfigureAnsibleInventory:
 
     def _config_registry(self, nodes, kwargs=None):
         """
-        配置Registry
+        Configure the loopback Registry on the single Docker runtime node.
         """
-        registry_node = random.choice(nodes)
-        logger.info(f"Write nodes to ansible host[registry] - {registry_node}")
-        self.conf_inventory.write_ansible_hosts('registry', [registry_node])
+        if len(nodes) != 1:
+            raise ValueError("registry requires exactly one Docker runtime node")
+        logger.info(f"Write nodes to ansible host[registry] - {nodes[0]}")
+        self.conf_inventory.write_ansible_hosts('registry', nodes)
 
     def _config_component_hosts(self, component):
         def configure(nodes, kwargs=None):

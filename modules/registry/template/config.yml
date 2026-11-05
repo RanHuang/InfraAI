@@ -1,26 +1,17 @@
-# ref: https://github.com/distribution/distribution-library-image/blob/master/config-example.yml
 version: 0.1
 log:
-  level: debug
+  level: info
   fields:
     service: registry
-    environment: development
 storage:
-    delete:
-      enabled: true
-    cache:
-        blobdescriptor: inmemory
-    filesystem:
-        rootdirectory: {{ registry_data_disk_dir }}
-    tag:
-      concurrencylimit: 5
+  cache:
+    blobdescriptor: inmemory
+  filesystem:
+    rootdirectory: {{ registry_data_dir }}
+  tag:
+    concurrencylimit: 5
 http:
-    addr: :{{ registry_port }}
-    debug:
-        addr: :{{ registry_port + 1 }}
-        prometheus:
-            enabled: true
-            path: /metrics
+  addr: 127.0.0.1:{{ registry_port }}
 health:
   storagedriver:
     enabled: true

@@ -1,8 +1,31 @@
 - name: Post check of Docker Registry
   hosts: registry
   tags: postdo
+  vars_files:
+    - vars.yaml
   tasks:
   - name: Check registry service
     shell: systemctl is-active registry
     register: registry_service
     failed_when: registry_service.stdout != "active"
+
+  - name: Verify Registry API requires authentication
+    uri:
+      url: "http://{{ registry_endpoint }}/v2/"
+      status_code: 401
+
+  - name: Read Registry client credentials
+    slurp:
+      src: "{{ registry_client_env }}"
+    register: registry_client_credentials
+    become: true
+    no_log: true
+
+  - name: Verify authenticated Registry API access
+    uri:
+      url: "http://{{ registry_endpoint }}/v2/"
+      user: "{{ (registry_client_credentials.content | b64decode).splitlines() | select('match', '^REGISTRY_USERNAME=') | first | regex_replace('^REGISTRY_USERNAME=', '') }}"
+      password: "{{ (registry_client_credentials.content | b64decode).splitlines() | select('match', '^REGISTRY_PASSWORD=') | first | regex_replace('^REGISTRY_PASSWORD=', '') }}"
+      force_basic_auth: true
+      status_code: 200
+    no_log: true

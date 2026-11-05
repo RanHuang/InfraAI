@@ -51,6 +51,18 @@
       ansible.builtin.set_fact:
         caddy_docker_bin: "{{ caddy_docker_lookup.stdout | trim | default('/usr/bin/docker', true) }}"
 
+    - name: Prepare the Caddy Registry digest image
+      ansible.builtin.include_tasks: ../common/image_prepare.yaml
+      vars:
+        image_release_home: "{{ caddy_home }}"
+        image_release_cache_dir: "{{ caddy_cache_dir }}"
+        image_release_archive: "{{ caddy_pkg }}"
+        image_release_architecture: "{{ 'amd64' if ansible_architecture == 'x86_64' else 'arm64' }}"
+
+    - name: Record the Caddy Registry digest reference
+      ansible.builtin.set_fact:
+        caddy_image_reference: "{{ (image_release_result.stdout | from_json)[0].reference }}"
+
     - name: Inspect the Caddy image
       ansible.builtin.command:
         argv: [docker, image, inspect, "{{ caddy_image }}"]
@@ -107,7 +119,7 @@
         sites_dir: "{{ caddy_sites_dir }}"
         data_dir: "{{ caddy_data_dir }}"
         config_dir: "{{ caddy_config_dir }}"
-        image: "{{ caddy_image }}"
+        image: "{{ caddy_image_reference }}"
       notify: Restart Caddy service
 
     - name: Render the Caddy systemd unit
@@ -138,7 +150,7 @@
           - "{{ caddy_sites_dir }}:/etc/caddy/sites.d:ro"
           - --entrypoint
           - caddy
-          - "{{ caddy_image }}"
+          - "{{ caddy_image_reference }}"
           - validate
           - --config
           - /etc/caddy/Caddyfile

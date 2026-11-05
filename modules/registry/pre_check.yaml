@@ -1,0 +1,39 @@
+- name: Pre-check native Registry prerequisites
+  hosts: registry
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require a verified Registry package checksum
+      assert:
+        that:
+          - registry_pkg_sha256 | length == 64
+          - htpasswd_pkg_sha256 | length == 64
+        fail_msg: registry_artifact_checksum_missing_for_architecture
+
+    - name: Require one co-located Docker and Registry node
+      assert:
+        that:
+          - groups['registry'] | length == 1
+          - groups['docker'] | length == 1
+          - groups['registry'][0] == groups['docker'][0]
+        fail_msg: registry_requires_one_colocated_docker_node
+
+    - name: Inspect existing Registry data directory
+      stat:
+        path: "{{ registry_data_dir }}"
+      register: registry_data_directory
+
+    - name: Refuse implicit migration from a non-empty legacy data directory
+      find:
+        paths: "{{ registry_data_dir }}"
+        file_type: any
+        hidden: true
+      register: registry_data_contents
+      when: registry_data_directory.stat.exists
+
+    - name: Require explicit migration for existing Registry data
+      assert:
+        that: registry_data_contents.matched | default(0) == 0
+        fail_msg: registry_storage_migration_required
+      when: registry_data_directory.stat.exists

@@ -3,9 +3,5 @@ docker_deploy_dir: '{{base_deploy_dir}}/docker'
 docker_data_dir: '{{data_dirs[0]}}'
 docker_lib_dir: '{{docker_data_dir}}/docker/lib'
 
-# docker registry
-registry_domain: registry.infra.vpc
-registry_port: 5000
-registry_url: '{{registry_domain}}:{{registry_port}}'
-registry_username: admin
-registry_password: RMf7NQ1V1OGcOxCH
+# Docker client configuration for the native loopback Registry.
+registry_endpoint: 127.0.0.1:5000

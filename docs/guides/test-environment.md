@@ -38,6 +38,8 @@ ansible-playbook -i ansible/inventory.yaml modules/langfuse/deploy.yaml --skip-t
 同配置重入应保留密钥和数据，不应重启无变化的服务。
 失败后先排查对应组件，修复后重新执行其 playbook；不要通过删除密钥或数据来重试。
 TLS 设置变更时重新生成相关库存，并将 Caddy 全局设置与 Langfuse 站点片段一同更新。
+容器组件重入前确认本机 Registry 可认证访问，发布后检查运行容器的启动引用为 digest，
+而不是仅检查同名标签或本地镜像 ID。
 
 默认 trace 后检复用 `post-check-trace.json`。验证本次新写入时，在目标端运行安装后的
 `check_trace.py`，指定新的 `--state-file`；URL、密钥文件路径等参数以

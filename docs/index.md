@@ -22,6 +22,7 @@
 | [ClickHouse](components/clickhouse/clickhouse.md) | SQL 用户存储和应用授权 |
 | [MinIO](components/minio/minio.md) | 原生二进制、应用资源归属 |
 | [Caddy](components/caddy/caddy.md) | 站点片段、ACME 状态 |
+| [Registry](components/registry/registry.md) | 回环访问、离线镜像与 digest 身份 |
 | [Langfuse](components/langfuse/langfuse.md) | 同机依赖、子路径镜像、trace 验证 |
 
 其他组件以 `modules/` 中的实现为入口。知识卡只补充操作限制和维护经验；

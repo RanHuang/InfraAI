@@ -1,9 +1,18 @@
 registry_version: 3.1.2
+registry_home: '{{base_deploy_dir}}/registry'
+registry_data_dir: '{{data_dirs[-1]}}/registry'
 registry_deploy_dir: '{{base_deploy_dir}}/registry-{{registry_version}}'
+registry_port: 5000
+registry_endpoint: 127.0.0.1:{{ registry_port }}
+registry_username: infraai
+registry_client_env: '{{registry_home}}/auth/client.env'
+registry_purge_data: false
 
 # x86_64
 registry_pkg_x86_64: registry_{{registry_version}}_linux_amd64.tar.gz
 htpasswd_pkg_x86_64: htpasswd-x86_64-1.0.0.tar.gz
+registry_pkg_sha256_x86_64: b784de0c7edd68a819491e3cc5cae03945e8e01e4d64c4bb188f2468c72fda00
+htpasswd_pkg_sha256_x86_64: 36d47d44737c984f77790c1359f1aa5ff39c20f9ba66c4ac80895d45c4d20cc3
 # aarch 64
 registry_pkg_aarch64: registry_{{registry_version}}_linux_arm64.tar.gz
 htpasswd_pkg_aarch64: htpasswd-aarch64-1.0.0.tar.gz
@@ -11,3 +20,5 @@ htpasswd_pkg_aarch64: htpasswd-aarch64-1.0.0.tar.gz
 # no arch
 registry_pkg: '{{ registry_pkg_x86_64 if ansible_architecture == "x86_64" else registry_pkg_aarch64  }}'
 htpasswd_pkg: '{{ htpasswd_pkg_x86_64 if ansible_architecture == "x86_64" else htpasswd_pkg_aarch64  }}'
+registry_pkg_sha256: '{{ registry_pkg_sha256_x86_64 if ansible_architecture == "x86_64" else "" }}'
+htpasswd_pkg_sha256: '{{ htpasswd_pkg_sha256_x86_64 if ansible_architecture == "x86_64" else "" }}'

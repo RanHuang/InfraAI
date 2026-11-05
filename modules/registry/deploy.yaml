@@ -1,3 +1,9 @@
+- name: Validate Registry prerequisites
+  import_playbook: pre_check.yaml
+
+- name: Configure Docker Registry client
+  import_playbook: configure_docker_client.yaml
+
 - name: Download packages
   import_playbook: download.yaml
 
@@ -7,12 +13,6 @@
 - name: Deploy Docker Registry
   import_playbook: install_registry.yaml
   
-- name: Set Registry Host
-  import_playbook: set_registry_host.yaml
-
-- name: Deploy client tools
-  import_playbook: install_client_tools.yaml
-
 - name: Login docker registry
   import_playbook: login_registry.yaml
 

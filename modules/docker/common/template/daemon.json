@@ -14,8 +14,7 @@
   },
   "live-restore": true,
   "insecure-registries": [
-    "{{registry_domain}}"{% if '/' not in registry_url %},
-    "{{registry_url}}"{% endif %}
+    "{{ registry_endpoint }}"
   ],
   "registry-mirrors": [
     "https://docker.m.daocloud.io",

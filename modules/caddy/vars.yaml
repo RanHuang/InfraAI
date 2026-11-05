@@ -15,3 +15,5 @@ caddy_data_dir: "{{ data_dirs[0] }}/caddy/data"
 caddy_config_dir: "{{ data_dirs[0] }}/caddy/config"
 caddy_container: caddy
 caddy_unit: caddy.service
+registry_endpoint: 127.0.0.1:5000
+registry_client_env: "{{ base_deploy_dir }}/registry/auth/client.env"

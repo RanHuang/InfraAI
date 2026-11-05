@@ -1,0 +1,43 @@
+- name: Install image release helper
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../utils/target/image_release.py"
+    dest: "{{ image_release_home }}/image_release.py"
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Transfer image release manifest
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/release-manifest.json"
+    dest: "{{ image_release_cache_dir }}/release-manifest.json"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Transfer image archive for Registry publication
+  ansible.builtin.copy:
+    src: "{{ download_dir }}/{{ image_release_archive }}"
+    dest: "{{ image_release_cache_dir }}/{{ image_release_archive }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Publish verified images to the local Registry
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - "{{ image_release_home }}/image_release.py"
+      - publish
+      - --manifest
+      - "{{ image_release_cache_dir }}/release-manifest.json"
+      - --archive
+      - "{{ image_release_cache_dir }}/{{ image_release_archive }}"
+      - --credentials
+      - "{{ registry_client_env }}"
+      - --endpoint
+      - "{{ registry_endpoint }}"
+      - --architecture
+      - "{{ image_release_architecture }}"
+  register: image_release_result
+  changed_when: true
+  no_log: true

@@ -5,13 +5,20 @@
   vars_files:
   - vars.yaml
   tasks:
-  - name: Download docker packages
+  - name: Download Registry package
     get_url:
-      url: '{{download_url}}/{{item}}'
+      url: '{{download_url}}/{{registry_pkg}}'
       dest: '{{download_dir}}'
       force: no
-      validate_certs: false
+      checksum: 'sha256:{{registry_pkg_sha256}}'
+      validate_certs: true
     connection: local
-    with_items: 
-    - '{{registry_pkg}}'
-    - '{{htpasswd_pkg}}'
+
+  - name: Download htpasswd package
+    get_url:
+      url: '{{download_url}}/{{htpasswd_pkg}}'
+      dest: '{{download_dir}}'
+      force: no
+      checksum: 'sha256:{{htpasswd_pkg_sha256}}'
+      validate_certs: true
+    connection: local
