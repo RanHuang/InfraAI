@@ -36,6 +36,14 @@ fi
 echo "Start to package $package"
 gtar zcf $package \
     --exclude=${ProjectName}/.git \
+    --exclude=${ProjectName}/docs \
+    --exclude=${ProjectName}/AGENTS.md \
+    --exclude=${ProjectName}/tests \
+    --exclude=__pycache__ \
+    --exclude=*.pyc \
+    --exclude=*.pyo \
+    --exclude=.pytest_cache \
+    --exclude=${ProjectName}/*.tar.gz \
     ${ProjectName}
 
 mv $WORK_DIR/$package $SHELL_FOLDER/
