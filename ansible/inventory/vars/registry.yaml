@@ -1,3 +1,2 @@
 registry_home: '{{base_deploy_dir}}/registry'
-registry_data_disk_dir: '{{data_dirs[-1]}}'
-registry_data_dir: '{{registry_data_disk_dir}}/docker/registry'
+registry_data_dir: '{{data_dirs[-1]}}/registry'

@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+case {{ image | quote }} in
+  *@sha256:*) ;;
+  *) echo "langfuse_registry_digest_reference_required" >&2; exit 1 ;;
+esac
+{{ docker_bin }} image inspect {{ image | quote }} >/dev/null
 exec {{ docker_bin }} run --rm --pull=never \
   --name {{ container_name }} \
 {% for arg in container_args %}

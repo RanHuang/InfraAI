@@ -2,7 +2,6 @@
 Description=docker registry
 
 [Service]
-User={{ ansible_user }}
 ExecStart={{ registry_home }}/start.sh
 
 Restart=always

@@ -1,0 +1,19 @@
+{
+  "archive_sha256": "081e5f00f155f12d3763d8056463e07bbef8ea27de7d554316e79b75ea795825",
+  "images": [
+    {
+      "source": "langfuse/langfuse:4.72.0-subpath",
+      "repository": "infraai/langfuse-web",
+      "tag": "4.72.0-subpath-amd64",
+      "config_digest": "sha256:bcba5f505acc3245ece86d24a53a452f29422b80f438a1f4e87943699d015695",
+      "platform": "linux/amd64"
+    },
+    {
+      "source": "langfuse/langfuse-worker:4.72.0",
+      "repository": "infraai/langfuse-worker",
+      "tag": "4.72.0-amd64",
+      "config_digest": "sha256:23254f7c5ab6c4cd7a4e0ce31eb56179b2574cff6143595055c25c3ae561607d",
+      "platform": "linux/amd64"
+    }
+  ]
+}

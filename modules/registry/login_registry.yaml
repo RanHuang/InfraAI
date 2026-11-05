@@ -1,6 +1,13 @@
 - name: Login docker registry
   hosts: docker
   tags: install
+  vars_files:
+    - vars.yaml
   tasks:
-  - name: docker login
-    shell: docker login {{registry_url}} -u {{registry_username}} -p {{registry_password}}
+  - name: Log Docker into the loopback Registry
+    shell: |
+      set -eu
+      . "{{ registry_client_env }}"
+      printf '%s' "$REGISTRY_PASSWORD" | /usr/bin/docker login "{{ registry_endpoint }}" --username "$REGISTRY_USERNAME" --password-stdin
+    become: true
+    no_log: true

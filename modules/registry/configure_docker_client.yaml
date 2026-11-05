@@ -1,0 +1,36 @@
+- name: Configure Docker as a client of the loopback Registry
+  hosts: docker
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Check Docker cgroups version for Registry client
+      shell: stat -fc %T /sys/fs/cgroup/
+      register: cgroups_version
+      changed_when: false
+
+    - name: Render Docker Registry client configuration
+      template:
+        src: "{{ playbook_dir }}/../docker/common/template/daemon.json"
+        dest: /etc/docker/daemon.json
+        owner: root
+        group: root
+        mode: "0644"
+      register: registry_docker_daemon
+
+    - name: Restart Docker after Registry client configuration changes
+      systemd:
+        name: docker
+        state: restarted
+      when: registry_docker_daemon is changed
+
+    - name: Confirm Docker Registry client configuration
+      slurp:
+        src: /etc/docker/daemon.json
+      register: registry_docker_daemon_contents
+
+    - name: Require the loopback Registry endpoint in Docker configuration
+      assert:
+        that: registry_endpoint in (registry_docker_daemon_contents.content | b64decode)
+        fail_msg: registry_docker_client_configuration_missing

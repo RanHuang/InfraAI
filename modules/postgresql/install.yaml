@@ -54,6 +54,18 @@
       ansible.builtin.set_fact:
         postgresql_docker_bin: "{{ postgresql_docker_lookup.stdout | trim | default('/usr/bin/docker', true) }}"
 
+    - name: Prepare the PostgreSQL Registry digest image
+      ansible.builtin.include_tasks: ../common/image_prepare.yaml
+      vars:
+        image_release_home: "{{ postgresql_home }}"
+        image_release_cache_dir: "{{ postgresql_cache_dir }}"
+        image_release_archive: "{{ postgresql_pkg }}"
+        image_release_architecture: "{{ 'amd64' if ansible_architecture == 'x86_64' else 'arm64' }}"
+
+    - name: Record the PostgreSQL Registry digest reference
+      ansible.builtin.set_fact:
+        postgresql_image_reference: "{{ (image_release_result.stdout | from_json)[0].reference }}"
+
     - name: Install target-side helpers
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../../utils/target/{{ item }}"
@@ -117,7 +129,7 @@
         container: "{{ postgresql_container }}"
         env_file: "{{ postgresql_env_file }}"
         data_dir: "{{ postgresql_data_dir }}"
-        image: "{{ postgresql_image }}"
+        image: "{{ postgresql_image_reference }}"
         port: "{{ postgresql_port }}"
       notify: Restart PostgreSQL service
 

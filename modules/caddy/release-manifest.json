@@ -1,0 +1,12 @@
+{
+  "archive_sha256": "fa564cf4a4e84c3198ed6abfb2fbabd099ee53330a161d291029d90da6ea4ddd",
+  "images": [
+    {
+      "source": "caddy:2.10.2",
+      "repository": "infraai/caddy",
+      "tag": "2.10.2-amd64",
+      "config_digest": "sha256:aac61abc4024c323602ccb9ee38bd68b147601f518626b2a055e06944e01c510",
+      "platform": "linux/amd64"
+    }
+  ]
+}

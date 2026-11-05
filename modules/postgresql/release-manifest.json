@@ -1,0 +1,12 @@
+{
+  "archive_sha256": "4fbab032ee7c80fb2434c738f7162d378442affe1accc097039ae98bd431ba69",
+  "images": [
+    {
+      "source": "postgres:16.15",
+      "repository": "infraai/postgresql",
+      "tag": "16.15-amd64",
+      "config_digest": "sha256:74d436cb49d3398cf7b5d7b33635d43623d9e4da4b93c22db453f7d5d81181b1",
+      "platform": "linux/amd64"
+    }
+  ]
+}

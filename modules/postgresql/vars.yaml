@@ -17,3 +17,5 @@ postgresql_env_file: "{{ postgresql_home }}/postgresql.env"
 postgresql_connection_file: "{{ postgresql_home }}/connection.env"
 postgresql_container: postgresql
 postgresql_unit: postgresql.service
+registry_endpoint: 127.0.0.1:5000
+registry_client_env: "{{ base_deploy_dir }}/registry/auth/client.env"

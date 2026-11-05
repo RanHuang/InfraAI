@@ -12,7 +12,6 @@
         daemon_reload: true
       when:
         - langfuse_web_was_active.stdout | default('') == 'active'
-        - "'web' in (langfuse_render.stdout | from_json).services"
 
     - name: Restart Langfuse Worker
       ansible.builtin.systemd_service:
@@ -21,7 +20,6 @@
         daemon_reload: true
       when:
         - langfuse_worker_was_active.stdout | default('') == 'active'
-        - "'worker' in (langfuse_render.stdout | from_json).services"
   tasks:
     - name: Inspect existing Langfuse units
       ansible.builtin.command:
@@ -60,6 +58,19 @@
     - name: Record the Docker binary path
       ansible.builtin.set_fact:
         langfuse_docker_bin: "{{ langfuse_docker_lookup.stdout | trim | default('/usr/bin/docker', true) }}"
+
+    - name: Prepare the Langfuse Registry digest images
+      ansible.builtin.include_tasks: ../common/image_prepare.yaml
+      vars:
+        image_release_home: "{{ langfuse_home }}"
+        image_release_cache_dir: "{{ langfuse_cache_dir }}"
+        image_release_archive: "{{ langfuse_pkg }}"
+        image_release_architecture: "{{ 'amd64' if ansible_architecture == 'x86_64' else 'arm64' }}"
+
+    - name: Record the Langfuse Registry digest references
+      ansible.builtin.set_fact:
+        langfuse_web_image_reference: "{{ (image_release_result.stdout | from_json | selectattr('source', 'equalto', langfuse_web_image) | first).reference }}"
+        langfuse_worker_image_reference: "{{ (image_release_result.stdout | from_json | selectattr('source', 'equalto', langfuse_worker_image) | first).reference }}"
 
     - name: Install target-side helpers
       ansible.builtin.copy:
@@ -196,10 +207,10 @@
         mode: "0700"
       loop:
         - name: "{{ langfuse_web_container }}"
-          image: "{{ langfuse_web_image }}"
+          image: "{{ langfuse_web_image_reference }}"
           env: "{{ langfuse_web_env }}"
         - name: "{{ langfuse_worker_container }}"
-          image: "{{ langfuse_worker_image }}"
+          image: "{{ langfuse_worker_image_reference }}"
           env: "{{ langfuse_worker_env }}"
       vars:
         container_name: "{{ item.name }}"
@@ -217,6 +228,10 @@
           - "{{ item.env }}"
         image: "{{ item.image }}"
         command_args: []
+      register: langfuse_start_scripts
+      notify:
+        - Restart Langfuse Web
+        - Restart Langfuse Worker
 
     - name: Render Langfuse units
       ansible.builtin.template:

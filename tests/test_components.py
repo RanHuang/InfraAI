@@ -53,6 +53,15 @@ def test_registry_uses_available_versioned_archives():
     )
 
 
+def test_registry_is_enabled_immediately_after_docker():
+    enabled = [
+        line.strip()
+        for line in (ROOT / "modules.list").read_text().splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    assert enabled[enabled.index("docker") + 1] == "registry"
+
+
 def test_qdrant_uses_verified_available_archive():
     values = module_vars("qdrant")
     assert values["qdrant_version"] == "1.20.0"
@@ -78,8 +87,79 @@ def test_registry_and_qdrant_data_directories_are_privileged_and_writable():
         tasks = yaml.safe_load((MODULES / module / playbook).read_text())[0]["tasks"]
         task = next(item for item in tasks if item["name"] == task_name)
         assert task["become"] is True
-        assert task["file"]["owner"] == "{{ansible_user}}"
-        assert task["file"]["group"] == "{{ansible_user}}"
+        if module == "registry":
+            assert task["file"]["owner"] == "root"
+            assert task["file"]["group"] == "root"
+            assert task["file"]["mode"] == "0700"
+        else:
+            assert task["file"]["owner"] == "{{ansible_user}}"
+            assert task["file"]["group"] == "{{ansible_user}}"
+
+
+def test_registry_is_a_loopback_authenticated_service():
+    config = (MODULES / "registry" / "template" / "config.yml").read_text()
+    start = (MODULES / "registry" / "template" / "start.sh").read_text()
+    assert "addr: 127.0.0.1:{{ registry_port }}" in config
+    assert "delete:" not in config
+    assert "debug:" not in config
+    assert "REGISTRY_STORAGE_DELETE_ENABLED" not in start
+
+
+def test_registry_credentials_are_not_passed_on_a_command_line():
+    login = (MODULES / "registry" / "login_registry.yaml").read_text()
+    password = (MODULES / "registry" / "install_htpasswd.yaml").read_text()
+    assert "--password-stdin" in login
+    assert "no_log: true" in login
+    assert "no_log: true" in password
+
+
+def test_registry_preflight_and_health_check_enforce_native_contract():
+    pre_check = (MODULES / "registry" / "pre_check.yaml").read_text()
+    docker_client = (MODULES / "registry" / "configure_docker_client.yaml").read_text()
+    post_check = (MODULES / "registry" / "post_check.yaml").read_text()
+    assert "registry_requires_one_colocated_docker_node" in pre_check
+    assert "registry_endpoint" in docker_client
+    assert "registry_pkg_sha256" in pre_check
+    assert "htpasswd_pkg_sha256" in pre_check
+    assert "status_code: 401" in post_check
+    assert "force_basic_auth: true" in post_check
+
+
+def test_registry_uninstall_preserves_data_unless_explicitly_purged():
+    uninstall = (MODULES / "registry" / "uninstall.yaml").read_text()
+    assert "registry_purge_data" in uninstall
+    assert "when: registry_purge_data | bool" in uninstall
+
+
+def test_registry_deployment_no_longer_mutates_etc_hosts():
+    deploy = (MODULES / "registry" / "deploy.yaml").read_text()
+    assert "set_registry_host.yaml" not in deploy
+    assert not (MODULES / "registry" / "set_registry_host.yaml").exists()
+
+
+def test_docker_config_can_be_migrated_after_initial_install():
+    docker_tasks = (MODULES / "docker" / "common" / "docker_predo.yaml").read_text()
+    daemon = (MODULES / "docker" / "common" / "template" / "daemon.json").read_text()
+    assert "Refresh daemon.json for Registry client" in docker_tasks
+    assert "registry_endpoint" in daemon
+
+
+def test_container_components_import_shared_image_preparation():
+    for component in ("postgresql", "caddy", "langfuse"):
+        install = (MODULES / component / "install.yaml").read_text()
+        assert "../common/image_prepare.yaml" in install
+        assert (MODULES / component / "release-manifest.json").exists()
+
+
+def test_container_start_scripts_require_digest_references():
+    for component, template in (
+        ("postgresql", "start.sh.j2"),
+        ("caddy", "start.sh.j2"),
+        ("langfuse", "container-start.sh.j2"),
+    ):
+        text = (MODULES / component / "template" / template).read_text()
+        assert "@sha256:" in text
+        assert "--pull=never" in text
 
 
 def test_python_component_uses_canonical_name():

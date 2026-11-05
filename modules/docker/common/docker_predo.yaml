@@ -38,3 +38,26 @@
     dest: /var/lib/docker
     state: link
   become: true
+
+- name: Refresh daemon.json for Registry client
+  block:
+  - name: Check system cgroups version for Registry client
+    shell: |
+      stat -fc %T /sys/fs/cgroup/
+    register: registry_client_cgroups_version
+    changed_when: false
+  - name: Render daemon.json with Registry endpoint
+    template:
+      src: template/daemon.json
+      dest: /etc/docker/daemon.json
+    vars:
+      cgroups_version: "{{ registry_client_cgroups_version }}"
+    register: registry_client_daemon
+    become: true
+  - name: Restart Docker after Registry client configuration changes
+    systemd:
+      name: docker
+      state: restarted
+    when: registry_client_daemon is changed
+    become: true
+  when: docker_state.rc == 0

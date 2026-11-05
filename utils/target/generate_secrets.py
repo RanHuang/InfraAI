@@ -27,6 +27,7 @@ TOKEN_FIELDS = {
     "SALT",
     "ENCRYPTION_KEY",
     "LANGFUSE_INIT_USER_PASSWORD",
+    "REGISTRY_PASSWORD",
 }
 
 LANGFUSE_KEYS = (
@@ -66,6 +67,10 @@ PROFILES = {
         "MINIO_ROOT_PASSWORD",
     ),
     "langfuse": LANGFUSE_KEYS,
+    "registry": (
+        "REGISTRY_USERNAME",
+        "REGISTRY_PASSWORD",
+    ),
 }
 
 
@@ -117,6 +122,11 @@ def new_values(profile):
                 "pk-lf-" + str(uuid.uuid4())
             ),
             "LANGFUSE_INIT_PROJECT_SECRET_KEY": "sk-lf-" + token(),
+        }
+    if profile == "registry":
+        return {
+            "REGISTRY_USERNAME": "infraai",
+            "REGISTRY_PASSWORD": token(),
         }
     raise SecretError("secret_profile_invalid")
 

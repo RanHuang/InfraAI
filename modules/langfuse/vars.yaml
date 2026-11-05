@@ -41,3 +41,5 @@ langfuse_public_port_suffix: >-
 langfuse_public_url: "{{ ('https://' if langfuse_config.tls_enabled else 'http://') ~ langfuse_config.domain ~ langfuse_public_port_suffix ~ langfuse_base_path }}"
 
 langfuse_deployed_versions_file: "{{ langfuse_state_dir }}/deployed-versions.json"
+registry_endpoint: 127.0.0.1:5000
+registry_client_env: "{{ base_deploy_dir }}/registry/auth/client.env"
