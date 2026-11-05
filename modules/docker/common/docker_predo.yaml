@@ -18,6 +18,7 @@
       path: "{{docker_lib_dir}}"
       state: directory
       recurse: yes
+    become: true
   # 针对cgroup v2进行docker配置调整
   - name: Check system cgroups version
     shell: |
