@@ -31,6 +31,17 @@ def module_vars(name):
     return yaml.safe_load((MODULES / name / "vars.yaml").read_text())
 
 
+def test_docker_data_directory_is_created_with_privilege_escalation():
+    tasks = yaml.safe_load(
+        (MODULES / "docker" / "common" / "docker_predo.yaml").read_text()
+    )
+    docker_lib_task = next(
+        task for task in tasks[1]["block"]
+        if task["name"] == "Ensure directories for docker lib exist."
+    )
+    assert docker_lib_task["become"] is True
+
+
 def test_artifacts_are_pinned_with_real_checksums():
     for name, (filename_key, checksum_key) in ARTIFACTS.items():
         values = module_vars(name)
