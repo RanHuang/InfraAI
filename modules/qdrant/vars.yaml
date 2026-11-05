@@ -1,6 +1,7 @@
 
-qdrant_version: 1.16.2
-qdrant_pkg: qdrant-x86_64-unknown-linux-musl-v{{qdrant_version}}.tar.gz
+qdrant_version: 1.20.0
+qdrant_pkg: qdrant-x86_64-unknown-linux-musl.tar.gz
+qdrant_pkg_sha256: b03a64616a1f41ddab78b480a318466541765f19835318113b1821cbea8df52c
 
 qdrant_deploy_dir: '{{ base_deploy_dir }}/qdrant-{{ qdrant_version }}'
 qdrant_log_dir: '{{ base_log_dir }}/qdrant'

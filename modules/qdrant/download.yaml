@@ -13,8 +13,9 @@
     get_url:
       url: '{{download_url}}/{{item}}'
       dest: '{{download_dir}}'
-      force: no
-      validate_certs: false
+      force: false
+      checksum: 'sha256:{{qdrant_pkg_sha256}}'
+      validate_certs: true
     connection: local
     with_items: 
     - '{{qdrant_pkg}}'

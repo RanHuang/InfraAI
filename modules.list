@@ -8,5 +8,5 @@ minio
 caddy
 langfuse
 #registry
-#python_base
+#python
 #qdrant

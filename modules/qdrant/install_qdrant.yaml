@@ -9,6 +9,9 @@
       path: '{{item}}'
       state: directory
       mode: '0755'
+      owner: '{{ansible_user}}'
+      group: '{{ansible_user}}'
+    become: true
     with_items:
     - '{{qdrant_deploy_dir}}'
     - '{{qdrant_data_dir}}'

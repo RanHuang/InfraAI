@@ -42,6 +42,54 @@ def test_docker_data_directory_is_created_with_privilege_escalation():
     assert docker_lib_task["become"] is True
 
 
+def test_registry_uses_available_versioned_archives():
+    values = module_vars("registry")
+    assert values["registry_version"] == "3.1.2"
+    assert values["registry_pkg_x86_64"] == (
+        "registry_{{registry_version}}_linux_amd64.tar.gz"
+    )
+    assert values["registry_pkg_aarch64"] == (
+        "registry_{{registry_version}}_linux_arm64.tar.gz"
+    )
+
+
+def test_qdrant_uses_verified_available_archive():
+    values = module_vars("qdrant")
+    assert values["qdrant_version"] == "1.20.0"
+    assert values["qdrant_pkg"] == "qdrant-x86_64-unknown-linux-musl.tar.gz"
+    assert re.fullmatch(r"[0-9a-f]{64}", values["qdrant_pkg_sha256"])
+    download_tasks = yaml.safe_load(
+        (MODULES / "qdrant" / "download.yaml").read_text()
+    )[0]["tasks"]
+    download_task = next(
+        task for task in download_tasks
+        if task["name"] == "Download qdrant packages"
+    )
+    assert download_task["get_url"]["checksum"] == "sha256:{{qdrant_pkg_sha256}}"
+    assert download_task["get_url"]["validate_certs"] is True
+
+
+def test_registry_and_qdrant_data_directories_are_privileged_and_writable():
+    expected_tasks = (
+        ("registry", "install_registry.yaml", "Create data directory for registry"),
+        ("qdrant", "install_qdrant.yaml", "Create directory for qdrant"),
+    )
+    for module, playbook, task_name in expected_tasks:
+        tasks = yaml.safe_load((MODULES / module / playbook).read_text())[0]["tasks"]
+        task = next(item for item in tasks if item["name"] == task_name)
+        assert task["become"] is True
+        assert task["file"]["owner"] == "{{ansible_user}}"
+        assert task["file"]["group"] == "{{ansible_user}}"
+
+
+def test_python_component_uses_canonical_name():
+    modules_list = (ROOT / "modules.list").read_text()
+    assert "#python\n" in modules_list
+    assert "python_base" not in modules_list
+    assert (MODULES / "python").is_dir()
+    assert not (MODULES / "python_base").exists()
+
+
 def test_artifacts_are_pinned_with_real_checksums():
     for name, (filename_key, checksum_key) in ARTIFACTS.items():
         values = module_vars(name)
