@@ -2,9 +2,9 @@
 
 ## 项目概述
 
-InfraAI 用于在 Linux 单节点 CPU 机器上部署 AI Agent 开发需要的基础设施。工程通过 Ansible、Shell 和 Python 脚本管理系统初始化、运行环境和可观测服务的离线部署。
+InfraAI 的工程演进目标是在 Linux 单节点 CPU 机器上部署 AI Agent 开发需要的基础设施。工程通过 Ansible、Shell 和 Python 脚本管理系统初始化、运行环境和可观测服务的离线部署。
 
-当前仓库仍包含历史 GPU 和本地模型部署模块。本阶段仅建立 Coding Agent 协作与质量治理能力；GPU 清理以及 Docker、Python、系统初始化、Langfuse 等 CPU 组件迁移将在后续阶段独立实施。
+当前 `modules.list` 默认仍启用 `nvidia_container` 和 `nvidia_cuda`，当前部署仍包含 GPU 依赖，CPU 部署路径将在后续阶段独立实施。本阶段仅建立 Coding Agent 协作与质量治理能力；GPU 清理以及 Docker、Python、系统初始化、Langfuse 等 CPU 组件迁移将在后续阶段独立实施。
 
 ## 当前工程能力
 
