@@ -10,6 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def test_readme_states_cpu_agent_infrastructure_direction(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for expected in ("单节点 CPU", "AI Agent", "后续阶段"):
+            self.assertIn(expected, readme)
+
     def test_agent_governance_references_existing_project_documents(self):
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         for path in (

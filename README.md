@@ -1,23 +1,17 @@
 # InfraAI
 
 ## 项目概述
-InfraAI是一个专注于AI/ML基础设施自动化部署的工具集，旨在降低Linux系统上AI基础设施部署的复杂度，让开发者能够更专注于AI模型和应用的开发，而不是基础设施的维护工作。项目采用模块化设计，支持按需选择部署组件，帮助用户快速构建完整的机器学习和深度学习开发环境。
 
-## 核心功能与优势
-### 🛠️ 自动化部署
-- 使用Ansible作为核心自动化工具，结合Shell和Python脚本实现组件的一键部署
-- 模块化架构支持灵活选择需要部署的组件
-- 自动化下载、配置和安装全流程管理
-### 📦 支持的组件
-- 基础系统组件 ：系统配置优化、依赖安装
-- 容器化技术 ：Docker容器引擎、Containerd
-- GPU支持 ：Nvidia GPU驱动、CUDA、GPU容器运行时
-- Python环境 ：基础Python 3.12、Miniconda3虚拟环境
-- 模型推理引擎：VLLM、Ollama
-- 模型服务 ：LLM
-- 嵌入与重排 ：Embedding、Reranker
-- 向量数据库 ：Qdrant
-- 私有仓库 ：Docker Registry
+InfraAI 用于在 Linux 单节点 CPU 机器上部署 AI Agent 开发需要的基础设施。工程通过 Ansible、Shell 和 Python 脚本管理系统初始化、运行环境和可观测服务的离线部署。
+
+当前仓库仍包含历史 GPU 和本地模型部署模块。本阶段仅建立 Coding Agent 协作与质量治理能力；GPU 清理以及 Docker、Python、系统初始化、Langfuse 等 CPU 组件迁移将在后续阶段独立实施。
+
+## 当前工程能力
+
+- 使用 Ansible、Shell 和 Python 脚本编排部署。
+- 通过 `modules.list` 选择组件，并支持下载与安装断点续跑。
+- 使用 `package.sh` 生成离线部署包。
+- 使用 `bash tools/verify_release.sh` 校验发布包不包含开发资产。
 
 ## 使用说明
 ### 前置条件
