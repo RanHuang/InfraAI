@@ -1,5 +1,0 @@
-- name: Download package
-  import_playbook: download.yaml
-
-- name: Install ollama
-  import_playbook: install_ollama.yaml
