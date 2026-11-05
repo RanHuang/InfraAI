@@ -17,7 +17,9 @@
 | `modules/` | Delete GPU, CUDA, Conda, and local model component directories; retain only CPU-neutral infrastructure modules. |
 | `modules.list` | Reference only retained infrastructure modules. |
 | `ansible/inventory/children.yaml` | Remove the unused `gpu` inventory group. |
+| `ansible/inventory/vars.yaml` | Remove the local-model-only download directory. |
 | `modules/qdrant/vars.yaml` | Use the CPU Qdrant archive directly with no GPU selection variables. |
+| `modules/qdrant/template/config.yaml` | Remove the GPU indexing configuration block. |
 | `README.md` | Describe the completed cleanup and retained infrastructure surface. |
 | `AGENTS.md` | Treat CPU runtime migration as a future phase rather than an in-progress GPU cleanup. |
 | `docs/guides/test-environment.md` | Describe the post-cleanup repository and CPU runtime migration boundary. |
@@ -53,9 +55,15 @@ Add this method inside `ReleasePackageTests`:
         inventory = (
             ROOT / "ansible" / "inventory" / "children.yaml"
         ).read_text(encoding="utf-8")
+        inventory_vars = (
+            ROOT / "ansible" / "inventory" / "vars.yaml"
+        ).read_text(encoding="utf-8")
         qdrant_vars = (ROOT / "modules" / "qdrant" / "vars.yaml").read_text(
             encoding="utf-8"
         )
+        qdrant_config = (
+            ROOT / "modules" / "qdrant" / "template" / "config.yaml"
+        ).read_text(encoding="utf-8")
 
         for forbidden in (
             "nvidia_container",
@@ -76,6 +84,10 @@ Add this method inside `ReleasePackageTests`:
         self.assertNotIn("gpu_enabled", qdrant_vars)
         self.assertNotIn("qdrant_pkg_gpu", qdrant_vars)
         self.assertNotIn("qdrant_pkg_cpu", qdrant_vars)
+        self.assertNotIn("llm_download_dir", inventory_vars)
+        self.assertNotIn("gpu:", qdrant_config)
+        self.assertNotIn("gpu_enabled", qdrant_config)
+        self.assertNotIn("nvidia", qdrant_config.lower())
 ```
 
 - [ ] **Step 2: Extend the existing archive test with deleted-module assertions**
@@ -137,7 +149,9 @@ Expected: one commit containing only the regression contract.
 - Delete: `modules/ollama/`
 - Modify: `modules.list`
 - Modify: `ansible/inventory/children.yaml`
+- Modify: `ansible/inventory/vars.yaml`
 - Modify: `modules/qdrant/vars.yaml`
+- Modify: `modules/qdrant/template/config.yaml`
 
 - [ ] **Step 1: Delete each removed component directory**
 
@@ -181,7 +195,17 @@ python:
 
 Do not add a new inventory group in this cleanup phase.
 
-- [ ] **Step 4: Replace the Qdrant package-selection variables**
+- [ ] **Step 4: Remove the unused local-model download directory**
+
+Delete this line from `ansible/inventory/vars.yaml`:
+
+```yaml
+  llm_download_dir: '{{download_dir}}/llm'
+```
+
+All removed local model modules were the only consumers of this value.
+
+- [ ] **Step 5: Replace the Qdrant package-selection variables**
 
 At the beginning of `modules/qdrant/vars.yaml`, replace the current conditional
 package block with:
@@ -193,7 +217,14 @@ qdrant_pkg: qdrant-x86_64-unknown-linux-musl-v{{qdrant_version}}.tar.gz
 
 Leave the remaining Qdrant paths and port values unchanged.
 
-- [ ] **Step 5: Run the cleanup-boundary tests and confirm green**
+- [ ] **Step 6: Remove Qdrant GPU indexing configuration**
+
+Delete the entire top-level `gpu:` block at the end of
+`modules/qdrant/template/config.yaml`, including its `gpu_enabled` Jinja
+condition and all GPU device settings. Leave the preceding `tls.cert_ttl`
+setting as the final template setting.
+
+- [ ] **Step 7: Run the cleanup-boundary tests and confirm green**
 
 Run:
 
@@ -204,7 +235,7 @@ python3 -m pytest tests/test_release_package.py::ReleasePackageTests::test_packa
 
 Expected: both tests pass.
 
-- [ ] **Step 6: Commit the repository cleanup**
+- [ ] **Step 8: Commit the repository cleanup**
 
 ```bash
 git add modules.list ansible/inventory/children.yaml modules/qdrant/vars.yaml
