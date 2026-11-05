@@ -29,9 +29,15 @@ class ReleasePackageTests(unittest.TestCase):
         inventory = (
             ROOT / "ansible" / "inventory" / "children.yaml"
         ).read_text(encoding="utf-8")
+        inventory_vars = (
+            ROOT / "ansible" / "inventory" / "vars.yaml"
+        ).read_text(encoding="utf-8")
         qdrant_vars = (ROOT / "modules" / "qdrant" / "vars.yaml").read_text(
             encoding="utf-8"
         )
+        qdrant_config = (
+            ROOT / "modules" / "qdrant" / "template" / "config.yaml"
+        ).read_text(encoding="utf-8")
 
         for forbidden in deleted_modules:
             self.assertNotIn(forbidden, modules_list)
@@ -43,6 +49,10 @@ class ReleasePackageTests(unittest.TestCase):
         self.assertNotIn("gpu_enabled", qdrant_vars)
         self.assertNotIn("qdrant_pkg_gpu", qdrant_vars)
         self.assertNotIn("qdrant_pkg_cpu", qdrant_vars)
+        self.assertNotIn("llm_download_dir", inventory_vars)
+        self.assertNotIn("gpu:", qdrant_config)
+        self.assertNotIn("gpu_enabled", qdrant_config)
+        self.assertNotIn("nvidia", qdrant_config.lower())
 
     def test_readme_states_cpu_agent_infrastructure_direction(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
