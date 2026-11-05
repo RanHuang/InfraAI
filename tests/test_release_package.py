@@ -54,68 +54,29 @@ class ReleasePackageTests(unittest.TestCase):
         self.assertNotIn("gpu_enabled", qdrant_config)
         self.assertNotIn("nvidia", qdrant_config.lower())
 
-    def test_readme_states_cpu_agent_infrastructure_direction(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        for expected in (
-            "单节点 CPU",
-            "AI Agent",
-            "GPU、CUDA、NVIDIA 和本地模型运行时依赖已从仓库移除",
-            "后续阶段",
-        ):
-            self.assertIn(expected, readme)
-
     def test_readme_documents_cpu_observation_runtime(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("单节点 CPU", readme)
+        self.assertIn("AI Agent", readme)
         self.assertIn("Langfuse", readme)
         self.assertIn("HTTP", readme)
         self.assertIn("HTTPS", readme)
-        self.assertIn(
-            "GPU、CUDA、NVIDIA 和本地模型运行时依赖已从仓库移除", readme
-        )
-        self.assertNotIn(
-            "Langfuse 及其依赖的单节点 CPU 运行时迁移将在后续阶段", readme
-        )
-
-    def test_active_documentation_states_gpu_cleanup_is_complete(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        environment = (
-            ROOT / "docs" / "guides" / "test-environment.md"
-        ).read_text(encoding="utf-8")
-        offline = (
-            ROOT / "docs" / "guides" / "offline-packaging.md"
-        ).read_text(encoding="utf-8")
-
-        for document in (readme, agents, environment):
-            self.assertIn("CPU", document)
-        self.assertIn("后续阶段", readme)
-        self.assertIn("independent CPU infrastructure", environment)
-        self.assertIn("separate phase", agents)
-
-        for forbidden in (
-            "| CUDA |",
-            "Nvidia Container Toolkit",
-            "| Miniconda3 |",
-            "| VLLM |",
-            "| LLM |",
-            "| ollama |",
-        ):
-            self.assertNotIn(forbidden, readme)
-        self.assertNotIn("GPU-related modules remain", environment)
-        self.assertNotIn("llm_download_dir", offline)
 
     def test_agent_governance_references_existing_project_documents(self):
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("tools/verify_release.sh", agents)
+        self.assertTrue((ROOT / "tools/verify_release.sh").is_file())
+        self.assertIn("](docs/index.md)", agents)
+        index_path = ROOT / "docs" / "index.md"
+        index = index_path.read_text(encoding="utf-8")
         for path in (
-            "tools/verify_release.sh",
-            "docs/_template/component.md",
-            "docs/guides/ansible-conventions.md",
-            "docs/guides/offline-packaging.md",
-            "docs/guides/test-environment.md",
+            "_template/component.md",
+            "guides/ansible-conventions.md",
+            "guides/offline-packaging.md",
+            "guides/test-environment.md",
         ):
-            self.assertIn(path, agents)
-            self.assertTrue((ROOT / path).is_file(), path)
+            self.assertIn(f"]({path})", index)
+            self.assertTrue((index_path.parent / path).is_file(), path)
 
     def test_package_archive_excludes_development_assets_and_python_caches(self):
         version = f"test-{uuid.uuid4().hex}"

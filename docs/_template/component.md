@@ -1,51 +1,15 @@
-# Component Knowledge Card: `<component-name>`
+# <组件名称>
 
-## Purpose
+说明用途，并链接 `modules/<组件>/vars.yaml`、`deploy.yaml` 和相关验证入口。
+版本、物料、参数和执行顺序由链接指向的代码提供，不重复列出。
 
-State the component's role in InfraAI and the user-facing capability it
-provides.
+## 维护要点
 
-## Ownership and Scope
+只填写本组件有价值的内容，删除不适用的提示：
 
-- Module directory: `modules/<component-name>/`
-- Component owner:
-- Supported operating systems and CPU architectures:
-- Dependencies and ordering constraints:
+- 不明显的部署依赖、组件间契约或配置限制。
+- 数据与凭据归属，重入、升级及卸载的实际边界。
+- 自动检查未覆盖的验证，以及可复用的故障原因和恢复方法。
 
-## Version and Sources
-
-- Component version:
-- Artifact names:
-- Approved source location:
-- Integrity check method:
-
-Do not record environment addresses, authentication material, or other
-sensitive configuration in this card.
-
-## Offline Artifacts
-
-List each file required in `download_dir`, including its filename, intended
-destination, and validation command. Describe how the module's `download.yaml`
-retrieves it when applicable.
-
-## Deployment Flow
-
-1. Describe inputs from `vars.yaml` or shared inventory variables.
-2. List the playbooks imported by `deploy.yaml` in execution order.
-3. Describe installed services, files, and data directories.
-4. State any idempotency markers or uninstall playbooks.
-
-## Validation and Operations
-
-- Pre-check:
-- Post-check:
-- Service health check:
-- Upgrade procedure:
-- Rollback or uninstall procedure:
-- Common failure symptoms and recovery:
-
-## Change Record
-
-| Date | Change | Validation |
-| --- | --- | --- |
-| | | |
+不填写环境地址、构建主机、凭据、临时验收结果或变更流水账。
+完成后加入 [文档索引](../index.md)。

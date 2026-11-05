@@ -1,108 +1,31 @@
-# Component Knowledge Card: `langfuse`
+# Langfuse
 
-## Purpose
+提供 Web/Worker 观测应用，依赖独立的 PostgreSQL、Redis、ClickHouse、MinIO 和 Caddy。
+[参数与镜像](../../../modules/langfuse/vars.yaml) ·
+[部署入口](../../../modules/langfuse/deploy.yaml) ·
+[后检](../../../modules/langfuse/post_check.yaml)
 
-Langfuse provides the observation application (Web and Worker) for AI Agent
-development. This component deploys only the application; PostgreSQL, Redis,
-ClickHouse, MinIO, and Caddy are independent components.
+## 部署限制
 
-## Ownership and Scope
+- 只允许一个 Linux `x86_64` 节点。依赖契约使用回环地址，所有服务必须与应用同机部署。
+  先部署依赖组件；Langfuse 在目标端读取四份 `connection.env`，不管理依赖服务。
+- 浏览器/API 入口固定为 `/langfuse`。Web 镜像须在构建时设置
+  `NEXT_PUBLIC_BASE_PATH=/langfuse`，运行时设置环境变量不能替代这一步。
+- Langfuse 只消费依赖端口；调整依赖服务使用各自组件变量。
+  入口端口/TLS 改动需同步 Caddy 全局配置及站点片段。
+- 当前启用 v4 observation API 的预览迁移开关，trace 后检依赖该 API；
+  更换版本时核对上游支持和数据迁移，不能将镜像降级视为数据回滚。
 
-- Module directory: `modules/langfuse/`
-- Component owner: InfraAI infrastructure maintainers
-- Supported operating systems and CPU architectures: Linux `x86_64`
-- Dependencies and ordering constraints: deploy `postgresql`, `redis`,
-  `clickhouse`, `minio`, and `caddy` from their own modules. Each dependency
-  publishes a `connection.env` contract under
-  `{{ base_deploy_dir }}/<component>/`; Langfuse never configures those
-  services itself.
-- Exactly one Langfuse node is allowed in this phase.
+## 初始化与恢复
 
-## Version and Sources
+应用持有自己的数据库/ClickHouse 用户、MinIO 用户和 bucket，
+初始化及所需授权见 [runtime.py](../../../modules/langfuse/files/runtime.py)。
+管理员凭据仍属于依赖组件；应用密钥首次在目标端生成并复用，不能通过删除 `secrets.env` 重试。
 
-- Component version: Langfuse 4.72.0.
-- Artifact: `langfuse-images-x86_64-4.72.0.tar.gz`.
-- SHA-256: `081e5f00f155f12d3763d8056463e07bbef8ea27de7d554316e79b75ea795825`.
-- Images: `langfuse/langfuse:4.72.0-subpath` (Web, built with
-  `NEXT_PUBLIC_BASE_PATH=/langfuse`) and
-  `langfuse/langfuse-worker:4.72.0` (Worker).
-- Approved source: Langfuse source tag `v4.72.0` and the official Worker image.
-- Integrity check: the archive checksum is recorded in `vars.yaml`, verified
-  on the controller by `download.yaml`, and re-verified on the target before
-  loading.
+依赖缺失或不健康时先修复对应组件，再重新执行 Langfuse playbook。
+初始化标记存在时仍会验证资源，标记不是跳过健康检查的依据。
+后检通过 Caddy 写入并读取根/子 span；状态复用及新写入验收见 [测试指南](../../guides/test-environment.md)。
 
-Do not record environment addresses, authentication material, or other
-sensitive configuration in this card.
-
-## Offline Artifacts
-
-Place `langfuse-images-x86_64-4.72.0.tar.gz` in `download_dir`. It is a
-`docker save | gzip` archive loaded with `docker load --input`. The target
-creates no network access for installation.
-
-## Deployment Flow
-
-1. `download.yaml` fetches the image archive.
-2. `pre_check.yaml` requires one node, a valid domain, `/langfuse` as the base
-   path, valid local artifact bytes, all four dependency `connection.env`
-   files, all four dependency units active, consistent Caddy entrypoint
-   settings (`caddy_http_port`, `caddy_https_port`, `caddy_tls_enabled`), and
-   free Web/Worker ports.
-3. `install.yaml` creates directories, helpers, Langfuse-owned secrets, the
-   non-secret `runtime.env`, application environment files, Web/Worker start
-   scripts and units, and the Caddy site snippet under
-   `{{ base_deploy_dir }}/caddy/sites.d/langfuse.caddy`.
-4. `initialize.yaml` creates Langfuse-owned PostgreSQL role/database,
-   ClickHouse user/database/grants, and MinIO bucket/user/policy by reading the
-   dependency contracts. ClickHouse grants include the Langfuse database,
-   `system.query_log`, and `system.parts` (required by the v4 event
-   propagation worker).
-5. `start_langfuse.yaml` waits for dependency services and initialization
-   markers, starts Web, waits for readiness, then starts Worker.
-6. `post_check.yaml` verifies both units, dependency health markers, Web and
-   Worker readiness, the HTTP or HTTPS endpoint, and an OTLP root/child trace
-   through the Public API.
-
-Configuration:
-
-- Public URL: `<http|https>://<langfuse.domain>[:port]/langfuse`.
-- Web listens on `langfuse.web_port` and Worker on `langfuse.worker_port`.
-- `NEXTAUTH_URL`, static assets, and health checks include `/langfuse`.
-- `LANGFUSE_MIGRATION_V4_ALLOW_PREVIEW_OPT_IN=true` enables the v4 observation
-  read API used by the post-check.
-
-Secrets are generated on the target as
-`{{ base_deploy_dir }}/langfuse/secrets.env`, mode `0600`, and reused on later
-runs. They cover the Langfuse database/ClickHouse users, MinIO application
-keys, NextAuth/SALT/encryption material, and initial administrator/API keys.
-Dependency administrator credentials remain owned by their components.
-
-## Validation and Operations
-
-- Pre-check: as listed above; any missing dependency contract or inactive
-  service fails before a target change.
-- Post-check: `systemctl is-active` for both units, dependency TCP/marker
-  checks, `probe all`, endpoint validation, and an OTLP trace plus
-  `GET /api/public/v2/observations?traceId=...` lookup.
-- Service health:
-  - Web: `/langfuse/api/public/ready`.
-  - Worker: `/api/ready` and `/api/health`.
-- Upgrade: only same-version re-entry is supported in this phase. Back up and
-  verify PostgreSQL/ClickHouse/MinIO/MinIO data manually before changing the
-  Langfuse version; migrations are not reversible by image downgrade.
-- Uninstall: disabled by default. When enabled, removes the two unit files,
-  containers, and the Caddy snippet; it preserves data, secrets,
-  configuration, the Langfuse versioned image cache, and dependency data.
-- Common failures: `dependency_component_missing`,
-  `dependency_service_inactive`, `port_conflict`, `wait_timeout`,
-  `postgresql_initialization_failed`, `clickhouse_initialization_failed`,
-  `minio_initialization_failed`, `http_endpoint_failed`, `acme_not_ready`,
-  `trace_not_found`. Rerun the module after fixing the dependency; the
-  post-check state file supports resuming the lookup.
-
-## Change Record
-
-| Date | Change | Validation |
-| --- | --- | --- |
-| 2026-11-05 | Split dependencies into independent components; pinned Langfuse 4.72.0 with `/langfuse` subpath | Python regression suite |
-| 2026-11-05 | Single-node x86_64 HTTP deployment, initialization, and OTLP post-check | All six component units active; `/langfuse/api/public/health` returned 200; root/child observation lookup passed; identical redeploy reported `changed=0` |
+[卸载](../../../modules/langfuse/uninstall.yaml) 默认不执行，启用后移除 Web/Worker unit、
+容器和站点片段，保留配置、密钥、缓存及依赖数据。升级前另行备份和验证 PostgreSQL、
+ClickHouse、MinIO 数据；工程没有自动备份、迁移回滚或恢复流程。

@@ -1,74 +1,32 @@
-# Ansible Conventions
+# Ansible 约定
 
-## Current Layout
+## 修改入口
 
-InfraAI deployable components live under `modules/<component>/`. A component
-commonly provides `deploy.yaml`, `download.yaml`, and `vars.yaml`. It can also
-contain `pre_check.yaml`, `post_check.yaml`, `uninstall.yaml`, `install*.yaml`,
-`template/`, `files/`, and nested playbooks. Not every component has every
-file; follow the shape already used by the module being changed.
+- 单个组件：从 `modules/<组件>/deploy.yaml` 的静态导入查看生命周期；参数和物料查同目录 `vars.yaml`。
+- 配置生成：[config/configure.py](../../config/configure.py) 将 `conf.yaml` 映射到
+  `ansible/inventory/`；[ansible/gen.py](../../ansible/gen.py) 合并为 `ansible/inventory.yaml`。
+- 启用顺序与断点行为：查 [modules.list](../../modules.list)、
+  [download.sh](../../download.sh) 和 [install.sh](../../install.sh)。
 
-`deploy.yaml` is the component entry point. It imports installation,
-configuration, pre-check, post-check, and, in some modules, download
-playbooks. `download.yaml` is normally a localhost playbook tagged `download`
-that stores artifacts in the inventory's `download_dir`.
+修改源配置后重新生成库存，避免只修改随后会被覆盖的生成文件。
+`conf.yaml` 只映射配置代码支持的字段，不是所有组件变量的统一入口。
+Langfuse 映射入口及 Web/Worker 设置；依赖服务端口由各组件变量决定，
+修改 `conf.yaml` 中的 `postgres_port` 等字段不会改变依赖服务监听端口。
 
-Shared inventory inputs are under `ansible/inventory/`. `config/configure.py`
-reads `conf.yaml`, writes host files, and updates shared Ansible variables.
-`ansible/config_ansible_cfg.sh` generates the local Ansible client
-configuration from `ansible/ansible.cfg.tpl`.
+## 组件约束
 
-## Execution Flow
+- 生命周期用 `import_playbook` 明确排序；每个 play 自行加载所需变量。
+- Handler 只在所属 play 内生效，不依赖其他 play 的 handler；重启只针对受影响的服务。
+- 有独立下载阶段的组件将下载任务标记为 `download`，安装可用 `--skip-tags download`。
+- 必需目标组在 localhost play 中检查，避免空组静默跳过全部目标任务。
+- 变更时保留持久数据和已有密钥，并更新受影响知识卡中的必要限制或维护经验。
 
-Run the existing scripts from the repository root in this order:
+## 组件间契约
 
-1. Set the target nodes and data directories in `conf.yaml`.
-2. Run `bash configure.sh` to prepare inventory values for supported base,
-   Docker, and registry configuration, generate the inventory, and configure
-   the local Ansible client.
-3. Run `bash download.sh` to execute `download.yaml` for each enabled module
-   that supplies one.
-4. Run `bash install.sh` to iterate `modules.list` and run each enabled
-   module's `deploy.yaml` with download-tagged tasks skipped.
+PostgreSQL、Redis、ClickHouse、MinIO 各自管理服务、管理员凭据和 `connection.env`。
+消费者在目标端读取契约，不把管理员秘密复制到库存或控制端输出。
+契约字段以各组件 `install.yaml` 的渲染参数为准。
 
-`modules.list` controls component order. Treat changes to that file, and to
-the iteration or deployment-state behavior in `download.sh` and `install.sh`,
-as release-boundary changes requiring explicit authorization.
-
-## Change Rules
-
-- Keep variables in the component's `vars.yaml` unless they are truly shared
-  inventory inputs.
-- Preserve existing playbook import order unless the deployment dependency
-  changes are intentional and documented.
-- Keep downloads local to the download phase when the component already has a
-  `download.yaml`.
-- Update the component knowledge card based on
-  `docs/_template/component.md` when module behavior, artifacts, or validation
-  changes.
-- Run `bash tools/verify_release.sh` after deployment, packaging, or release
-  tooling changes.
-
-## Multi-Play Components
-
-A single component can import several target playbooks with explicit ordering.
-`modules/langfuse/` is the reference: `deploy.yaml` imports download,
-pre-check, install, initialization, application start, and post-check in that
-order. Each imported playbook keeps its own `vars_files: [vars.yaml]`, a play
-only declares the handlers for the services whose lifecycle it owns, and
-`pre_check.yaml` begins with a `localhost` play so an empty target group
-cannot silently skip every target task.
-
-Use `import_playbook` for lifecycle ordering. Handlers remain scoped to their
-own play; do not depend on handlers from another playbook or on dynamically
-included handler files.
-
-## Component Contracts
-
-Infrastructure components own their services and credentials. A component that
-consumes another one reads the owner's `connection.env` under
-`{{ base_deploy_dir }}/<component>/` instead of redefining its ports or
-passwords. `langfuse` consumes `postgresql`, `redis`, `clickhouse`, and
-`minio` this way, and publishes its entrypoint via a Caddy `sites.d` snippet.
-Caddy loads every snippet through a glob, so it remains independent of any
-specific application.
+当前契约连接同机回环地址；Langfuse 依赖四个服务与应用部署在同一台机器。
+应用自行创建数据库、用户和存储资源；Caddy 只加载 `sites.d/*.caddy`，
+站点片段由应用组件管理。对应维护细节按 [索引](../index.md) 查阅。

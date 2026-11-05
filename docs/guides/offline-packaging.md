@@ -1,125 +1,41 @@
-# Offline Packaging Guide
+# 离线物料与发布
 
-## Scope
+## 物料来源
 
-Offline artifacts are the files placed in the configured Ansible
-`download_dir` for module installation. Keep the artifact inventory specific
-to the enabled modules and their `download.yaml` or deployment playbooks.
+组件 `vars.yaml` 是版本、文件名、镜像标签和校验和的唯一记录；
+`download.yaml` 决定控制端 `download_dir` 中的布局。下载地址由
+[utils/base.sh](../../utils/base.sh) 提供，操作者按环境配置。
+准备和下载脚本会将该地址写入库存，单独改库存地址可能被覆盖。
 
-## Current Artifact Set
+准备阶段及 base 的系统包安装仍可能联网；不能将整个部署流程视为完全离线。
+观测组件的安装阶段跳过 `download` 标签后使用控制端已有物料，容器以 `--pull=never` 运行。
+这些组件的预检校验控制端文件 SHA-256，不代表对目标端传输后的文件作了独立复核。
 
-| Component | Artifact | SHA-256 |
-| --- | --- | --- |
-| PostgreSQL 16.15 | `postgresql-image-x86_64-16.15.tar.gz` | `4fbab032ee7c80fb2434c738f7162d378442affe1accc097039ae98bd431ba69` |
-| Redis 8.10.2 | `redis-server-x86_64-8.10.2.tar.gz` | `5abd7af12a678ba8820991978cb0d08cacd99173e2df27425cbb8ed14f704123` |
-| ClickHouse 26.4.5.143 | `clickhouse-x86_64-26.4.5.143.tar.gz` | `09a0a013adbe3e3f6e402b8404cbbeb3815f907623cc0f1ec95c81fe6a1077c2` |
-| MinIO server | `minio.RELEASE.2025-09-07T16-13-09Z` | `7c5bd8512c6e966455b1d198209358b2d191c77a83ab377c4073281065fb855f` |
-| MinIO client | `mc.RELEASE.2025-08-13T08-35-41Z` | `01f866e9c5f9b87c2b09116fa5d7c06695b106242d829a8bb32990c00312e891` |
-| Langfuse 4.72.0 | `langfuse-images-x86_64-4.72.0.tar.gz` | `081e5f00f155f12d3763d8056463e07bbef8ea27de7d554316e79b75ea795825` |
-| Caddy 2.10.2 | `caddy-image-x86_64-2.10.2.tar.gz` | `fa564cf4a4e84c3198ed6abfb2fbabd099ee53330a161d291029d90da6ea4ddd` |
+## 物料格式
 
-The Langfuse Web image is the `4.72.0-subpath` build with
-`NEXT_PUBLIC_BASE_PATH=/langfuse`; the Worker uses the official `4.72.0` image.
+- PostgreSQL、Caddy、Langfuse：直接 gzip 压缩的 `docker save` 输出，交给 `docker load --input`；
+  不再套一层包含 `images.tar` 的 tar 包。准备镜像时指定 `linux/amd64`，
+  使用 `gzip -n` 去除 gzip 时间戳，最终 SHA-256 按实际归档字节计算。
+- Redis：归档根目录包含 `redis-server` 和 `redis-cli`；ClickHouse：根目录包含 `clickhouse`。
+  原生二进制须验证目标系统兼容性，归档不能带越界路径或链接。
+- MinIO：server 和 mc 两个裸二进制，文件名和校验和见组件变量。
+- Langfuse Web 必须使用编译了 `/langfuse` 子路径的镜像；详见 [知识卡](../components/langfuse/langfuse.md)。
 
-## Artifact Rules
+现有 [package_artifacts.py](../../tools/langfuse/package_artifacts.py) 仍硬编码旧组件版本和 MinIO 镜像，
+不能直接用其输出替代当前组件物料。
 
-- Record the exact filename, version, architecture, source, and integrity
-  check in the component knowledge card.
-- Use stable, descriptive filenames so the module variables can reference
-  them without ambiguity.
-- Validate checksums or signatures before transferring artifacts into an
-  offline environment.
-- Preserve the directory layout expected by `download_dir` and each retained
-  module's documented artifact variables.
-- Do not place environment addresses, authentication material, or private
-  repository details in documentation or release archives.
+重新制包后同步更新受影响组件的校验和，并验证下载、加载及运行；不要将源码包校验和、
+镜像 ID 或 registry digest 当作归档 SHA-256，也不要在知识卡复制这些易漂移的值。
 
-## Docker Image Archives
+## 发布边界
 
-Containerized components use `docker save | gzip` archives named with their
-architecture and fixed version, for example
-`langfuse-images-x86_64-3.106.0.tar.gz`. Prepare them on an `x86_64` Linux host:
-
-```bash
-docker pull --platform linux/amd64 docker.io/langfuse/langfuse:3.106.0
-docker save --output images.tar docker.io/langfuse/langfuse:3.106.0
-gzip -n images.tar
-```
-
-Use a deterministic gzip invocation (`-n`, no original filename or timestamp),
-and always pull with an explicit `linux/amd64` platform. Archives must contain a
-root-level `images.tar` that the target loads with
-`docker image load --input`. Record the image ID and repository digest in the
-component knowledge card. Never copy a source-tarball checksum or registry
-digest as the archive SHA-256.
-
-## Native Binary Archives
-
-Native components ship the exact executables needed at runtime, for example
-`redis-server-x86_64-7.2.6.tar.gz` and
-`clickhouse-x86_64-25.3.6.56.tar.gz`. Build or extract them on a compatible
-`x86_64` Linux environment, place the executables at the archive root, and
-verify them on the oldest supported target distribution:
-
-```bash
-file redis-server
-ldd redis-server
-redis-server --version
-clickhouse version
-```
-
-Reject archive members with absolute paths, `..` segments, or symlinks that
-point outside the archive.
-
-## Preparing and Locking Checksums
-
-`tools/langfuse/package_artifacts.py` pulls the fixed image references,
-verifies the `linux/amd64` platform, writes deterministic `docker save`
-archives, checks native inputs, and emits an `artifacts.yaml` mapping with the
-final SHA-256 of every archive. Run it only in a networked preparation
-environment; it never connects to a deployment target or uploads files.
-
-Its `--native-dir` contains two subdirectories: `redis/` with `redis-server`
-and `redis-cli`, and `clickhouse/` with the `clickhouse` binary. Optional
-`LICENSE` or `COPYING` files in those directories are included in the archive.
-The current reused artifacts were prepared in `~/Workspace/Gitee/Infrastructure`
-and uploaded to TOS; MinIO uses bare native binaries rather than an image.
-Caddy was built on the `aliyun` host with `docker save | gzip -n` and uploaded
-to the same TOS prefix.
-
-After generating the archives:
-
-1. Copy the six archives into the configured `download_dir`.
-2. Recompute SHA-256 independently on the controller and on the target.
-3. Record the values in `modules/langfuse/vars.yaml` and the component
-   knowledge card.
-4. Set `langfuse_artifacts_locked: true` only after both sides match.
-
-The module pre-check fails closed while artifacts are unlocked, so an
-incomplete preparation cannot be mistaken for a deployable release.
-
-## Prepare an Offline Bundle
-
-1. Review enabled entries in `modules.list`.
-2. Inspect each enabled module's `download.yaml`, `vars.yaml`, and
-   `deploy.yaml` for required files.
-3. Obtain the documented artifacts from approved sources and validate their
-   integrity.
-4. Place them in the configured download directories with the expected names.
-5. Record the artifact set and validation result in each affected component
-   knowledge card.
-
-## Release Checks
-
-Offline artifacts needed by deployment remain release assets. Development
-documentation, tests, and generated caches do not. Before publishing a
-repository release archive, run:
+`package.sh` 打包仓库部署文件，离线物料另按 `download_dir` 的布局准备。
+文档、测试、Git 元数据和 Python 缓存不随发布包分发。
+生成的密钥、应用环境文件、验收状态及物料准备目录不得放进待打包仓库。
 
 ```bash
 bash tools/verify_release.sh
 ```
 
-The verifier confirms that the generated archive excludes development-only
-assets; it does not validate external artifact availability or integrity.
-Generated `secrets.env`, per-service `.env` files, post-check state, and
-artifact preparation directories must never be committed or packaged.
+也可传入已有归档路径。校验器检查归档路径和开发资产排除，
+不验证外部物料可用性、完整性或服务运行状态。

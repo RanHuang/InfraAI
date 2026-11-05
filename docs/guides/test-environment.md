@@ -1,51 +1,45 @@
-# Test Environment Guide
+# 测试指南
 
-## Scope
+## 环境
 
-Use a disposable single-node test environment for validating the current
-deployment workflow. GPU and local model runtime modules have been removed from
-the repository. The repository now provides independent CPU infrastructure
-components (PostgreSQL, Redis, ClickHouse, MinIO, Caddy) and a Langfuse
-application component that composes them. No Agent application or model
-inference service is part of this phase.
+使用可丢弃的 Linux `x86_64` 单节点，具备 systemd、`/usr/bin/python3`、免密 SSH 和 sudo。
+控制端需有 Python 3、Ansible、jq/yq；通过脚本准备时的条件和步骤见 [README](../../README.md)。
+先安装 Docker，再安装依赖它的观测组件。
 
-## Prerequisites
+节点、数据盘和域名只在操作者配置中填写，替换仓库示例值。
+为数据、镜像及日志预留空间；当前预检没有内存容量或可用磁盘容量门禁。
+HTTP 测试需域名可解析到目标；ACME HTTPS 还需证书验证流量能到达目标和必要的外网访问。
 
-- One reachable Linux `x86_64` deployment node with a supported package
-  manager. The Langfuse runtime is x86_64 only in this phase.
-- A local controller with Python 3, Ansible, GNU tar, and the repository
-  checkout.
-- Sufficient writable space at the selected data-disk mount path for
-  downloads, images, and installed infrastructure components. The Langfuse
-  pre-check requires at least 8 GiB memory and 20 GiB free space.
-- Network access to approved artifact sources, or a complete validated
-  offline artifact set. For HTTP-only Langfuse deployment, the target does not
-  need public internet access; HTTPS with ACME does.
-- The ability to use the deployment account's approved privilege-escalation
-  arrangement.
-- A Docker daemon and system Python 3 on the target; the module pre-check
-  verifies both.
+## 本地检查
 
-Do not put real node addresses, user identities, authentication material, or
-environment-specific paths in this guide or its test records.
+从仓库根目录执行：
 
-## Configuration
+```bash
+python3 -m pytest tests -v
+bash tools/verify_release.sh
+git diff --check
+```
 
-Set the deployment node and data-disk mount path only in the local
-`conf.yaml`. Run `bash configure.sh` to generate the inventory and configure
-Ansible before invoking download or install scripts.
+这些检查不执行实机部署，不能代替服务、HTTP/HTTPS 或 trace 验收。
 
-## Validation Boundaries
+## 实机验收
 
-- Start with the enabled modules in `modules.list`; do not enable or reorder
-  components for a documentation-only change.
-- Confirm artifacts are present in the configured download directories before
-  installation, and confirm their SHA-256 values match
-  `modules/langfuse/vars.yaml`.
-- Run the component post-checks and service checks exposed by the deployed
-  modules.
-- Validate Langfuse over HTTP in every environment. Validate HTTPS only when a
-  public domain and ACME verification path are actually available; do not mark
-  a statically rendered configuration as live HTTPS success.
-- Run `bash tools/verify_release.sh` for any deployment, packaging, or release
-  tooling modification.
+按 README 配置、下载和安装，在每个组件的 `post_check.yaml` 通过后再验证应用。
+默认 HTTP 入口的 `/langfuse/api/public/health` 应返回 200；
+Langfuse 后检还会通过 Caddy 写入 OTLP 根/子 span，并经 Public API 读回两者。
+HTTPS 启用时必须通过证书和重定向检查，失败不能记作 HTTP 验收成功。
+
+完成安装后，脚本入口不支持再次安装；验证单个组件重入时直接执行，例如：
+
+```bash
+ansible-playbook -i ansible/inventory.yaml modules/langfuse/deploy.yaml --skip-tags download
+```
+
+同配置重入应保留密钥和数据，不应重启无变化的服务。
+失败后先排查对应组件，修复后重新执行其 playbook；不要通过删除密钥或数据来重试。
+TLS 设置变更时重新生成相关库存，并将 Caddy 全局设置与 Langfuse 站点片段一同更新。
+
+默认 trace 后检复用 `post-check-trace.json`。验证本次新写入时，在目标端运行安装后的
+`check_trace.py`，指定新的 `--state-file`；URL、密钥文件路径等参数以
+[后检 playbook](../../modules/langfuse/post_check.yaml) 为准。
+卸载验证在可丢弃副本中进行，保留必要的数据和 ACME 状态；记录实际验证范围，不把配置检查记成实机通过。
