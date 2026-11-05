@@ -1,5 +1,0 @@
-- name: Download package
-  import_playbook: download.yaml
-
-- name: Install models of DeepSeek
-  import_playbook: install_deepseek.yaml

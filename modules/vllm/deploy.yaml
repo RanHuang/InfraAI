@@ -1,8 +1,0 @@
-- name: Download package
-  import_playbook: download.yaml
-
-- name: Load vllm image
-  import_playbook: load_image_vllm.yaml
-
-- name: Do Post Check
-  import_playbook: post_check.yaml

@@ -1,5 +1,0 @@
-ollama_deploy_dir: '{{base_deploy_dir}}/ollama'
-ollama_models_dir: '{{ollama_deploy_dir}}/models'
-
-models_deepseek: ["deepseek-r1-14b"]
-# models_deepseek: ["erwan2/DeepSeek-Janus-Pro-7B"]

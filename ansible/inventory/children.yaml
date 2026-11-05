@@ -2,5 +2,3 @@ base:
   nodes:
 python:
   nodes:
-gpu:
-  nodes:

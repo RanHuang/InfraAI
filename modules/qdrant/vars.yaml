@@ -1,9 +1,6 @@
 
 qdrant_version: 1.16.2
-gpu_enabled: true
-qdrant_pkg_cpu: qdrant-x86_64-unknown-linux-musl-v{{qdrant_version}}.tar.gz
-qdrant_pkg_gpu: qdrant-x86_64-unknown-linux-gnu-v{{qdrant_version}}.tar.gz
-qdrant_pkg: '{{qdrant_pkg_gpu if gpu_enabled else qdrant_pkg_cpu}}'
+qdrant_pkg: qdrant-x86_64-unknown-linux-musl-v{{qdrant_version}}.tar.gz
 
 qdrant_deploy_dir: '{{ base_deploy_dir }}/qdrant-{{ qdrant_version }}'
 qdrant_log_dir: '{{ base_log_dir }}/qdrant'

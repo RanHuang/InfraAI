@@ -3,12 +3,4 @@ base
 docker
 registry
 #python_base
-python_conda
-nvidia_container
-nvidia_cuda
-#vllm
 #qdrant
-#embedding
-#reranker
-#llm-single
-#ollama
