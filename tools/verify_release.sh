@@ -24,6 +24,36 @@ if [ ! -f "$package" ]; then
     exit 1
 fi
 
+python3 - "$package" "$ProjectName" <<'PY'
+import sys
+import tarfile
+
+package, project_name = sys.argv[1:]
+project_root = f"{project_name}/"
+violations = []
+
+with tarfile.open(package, "r:gz") as archive:
+    for member in archive.getmembers():
+        name = member.name
+        if name != project_name and not name.startswith(project_root):
+            violations.append(("release asset outside project root", name))
+        if (
+            not name
+            or name.startswith(("/", "\\"))
+            or "\\" in name
+            or "//" in name
+            or any(part in (".", "..") for part in name.split("/"))
+            or any(ord(character) < 32 or ord(character) == 127 for character in name)
+        ):
+            violations.append(("noncanonical release asset path", name))
+
+for message, name in violations:
+    print(f"[verify] ERROR: {message}: {name!r}", file=sys.stderr)
+
+if violations:
+    raise SystemExit(1)
+PY
+
 entries=$(tar tzf "$package")
 violations=0
 project_root="${ProjectName}/"

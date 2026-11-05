@@ -136,6 +136,30 @@ class ReleasePackageTests(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0, result.stdout)
 
+    def test_release_verifier_rejects_raw_newline_archive_member_name(self):
+        project_name = ROOT.name
+        verifier = ROOT / "tools" / "verify_release.sh"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive_path = Path(temp_dir) / "raw-newline.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                root = tarfile.TarInfo(f"{project_name}/")
+                root.type = tarfile.DIRTYPE
+                archive.addfile(root)
+
+                content = b"controlled archive content"
+                member = tarfile.TarInfo(f"{project_name}/safe\nname")
+                member.size = len(content)
+                archive.addfile(member, io.BytesIO(content))
+
+            result = subprocess.run(
+                ["bash", str(verifier), str(archive_path)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+
     def test_release_verifier_checks_all_development_asset_prefixes(self):
         verifier = (ROOT / "tools" / "verify_release.sh").read_text(encoding="utf-8")
         for expected in (
