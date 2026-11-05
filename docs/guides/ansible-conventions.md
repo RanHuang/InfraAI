@@ -26,9 +26,9 @@ Run the existing scripts from the repository root in this order:
 2. Run `bash configure.sh` to prepare inventory values for supported base,
    Docker, and registry configuration, generate the inventory, and configure
    the local Ansible client.
-4. Run `bash download.sh` to execute `download.yaml` for each enabled module
+3. Run `bash download.sh` to execute `download.yaml` for each enabled module
    that supplies one.
-5. Run `bash install.sh` to iterate `modules.list` and run each enabled
+4. Run `bash install.sh` to iterate `modules.list` and run each enabled
    module's `deploy.yaml` with download-tagged tasks skipped.
 
 `modules.list` controls component order. Treat changes to that file, and to
