@@ -10,6 +10,40 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def test_gpu_and_local_model_dependencies_are_removed(self):
+        deleted_modules = (
+            "nvidia_container",
+            "nvidia_cuda",
+            "python_conda",
+            "vllm",
+            "llm-single",
+            "embedding",
+            "reranker",
+            "ollama",
+        )
+
+        for module in deleted_modules:
+            self.assertFalse((ROOT / "modules" / module).exists(), module)
+
+        modules_list = (ROOT / "modules.list").read_text(encoding="utf-8")
+        inventory = (
+            ROOT / "ansible" / "inventory" / "children.yaml"
+        ).read_text(encoding="utf-8")
+        qdrant_vars = (ROOT / "modules" / "qdrant" / "vars.yaml").read_text(
+            encoding="utf-8"
+        )
+
+        for forbidden in deleted_modules:
+            self.assertNotIn(forbidden, modules_list)
+        self.assertNotIn("gpu:", inventory)
+        self.assertIn(
+            "qdrant_pkg: qdrant-x86_64-unknown-linux-musl-v{{qdrant_version}}.tar.gz",
+            qdrant_vars,
+        )
+        self.assertNotIn("gpu_enabled", qdrant_vars)
+        self.assertNotIn("qdrant_pkg_gpu", qdrant_vars)
+        self.assertNotIn("qdrant_pkg_cpu", qdrant_vars)
+
     def test_readme_states_cpu_agent_infrastructure_direction(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         for expected in (
@@ -50,6 +84,24 @@ class ReleasePackageTests(unittest.TestCase):
             )
             with tarfile.open(package, "r:gz") as archive:
                 entries = archive.getnames()
+
+            for module in (
+                "nvidia_container",
+                "nvidia_cuda",
+                "python_conda",
+                "vllm",
+                "llm-single",
+                "embedding",
+                "reranker",
+                "ollama",
+            ):
+                self.assertFalse(
+                    any(
+                        entry.startswith(f"{project_name}/modules/{module}/")
+                        for entry in entries
+                    ),
+                    f"archive contains deleted module: {module}",
+                )
 
             for prefix in (
                 f"{project_name}/docs/",
