@@ -70,6 +70,10 @@ class ReleasePackageTests(unittest.TestCase):
             for name, member_name, expected_status in cases:
                 archive_path = Path(temp_dir) / f"{name}.tar.gz"
                 with tarfile.open(archive_path, "w:gz") as archive:
+                    root = tarfile.TarInfo(f"{project_name}/")
+                    root.type = tarfile.DIRTYPE
+                    archive.addfile(root)
+
                     content = b"controlled archive content"
                     member = tarfile.TarInfo(member_name)
                     member.size = len(content)
@@ -96,6 +100,30 @@ class ReleasePackageTests(unittest.TestCase):
             with tarfile.open(archive_path, "w:gz") as archive:
                 content = b"controlled archive content"
                 member = tarfile.TarInfo(f"/{project_name}/package.sh")
+                member.size = len(content)
+                archive.addfile(member, io.BytesIO(content))
+
+            result = subprocess.run(
+                ["bash", str(verifier), str(archive_path)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+
+    def test_release_verifier_rejects_member_outside_project_root(self):
+        project_name = ROOT.name
+        verifier = ROOT / "tools" / "verify_release.sh"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive_path = Path(temp_dir) / "outside-project-root.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                root = tarfile.TarInfo(f"{project_name}/")
+                root.type = tarfile.DIRTYPE
+                archive.addfile(root)
+
+                content = b"controlled archive content"
+                member = tarfile.TarInfo("docs/secret.md")
                 member.size = len(content)
                 archive.addfile(member, io.BytesIO(content))
 

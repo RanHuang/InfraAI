@@ -26,13 +26,27 @@ fi
 
 entries=$(tar tzf "$package")
 violations=0
+project_root="${ProjectName}/"
+has_project_root=0
 
 while IFS= read -r entry; do
+    if [ "$entry" = "$project_root" ]; then
+        has_project_root=1
+    elif [[ "$entry" != "$project_root"* ]]; then
+        echo "[verify] ERROR: release asset outside project root: $entry" >&2
+        violations=1
+    fi
+
     if [[ "$entry" == /* || "$entry" == *"//"* || "$entry" =~ (^|/)(\.|\.\.)(/|$) ]]; then
         echo "[verify] ERROR: noncanonical release asset path: $entry" >&2
         violations=1
     fi
 done <<< "$entries"
+
+if [ "$has_project_root" -ne 1 ]; then
+    echo "[verify] ERROR: release package missing project root: $project_root" >&2
+    violations=1
+fi
 
 for prefix in "${DENY_PREFIXES[@]}"; do
     if printf '%s\n' "$entries" | grep -Fq "$prefix"; then
