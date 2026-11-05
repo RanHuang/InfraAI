@@ -1,4 +1,4 @@
-registry_version: 3.0.0
+registry_version: 3.1.2
 registry_deploy_dir: '{{base_deploy_dir}}/registry-{{registry_version}}'
 
 # x86_64

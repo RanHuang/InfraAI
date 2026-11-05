@@ -43,7 +43,7 @@ class ReleasePackageTests(unittest.TestCase):
             self.assertNotIn(forbidden, modules_list)
         self.assertNotIn("gpu:", inventory)
         self.assertIn(
-            "qdrant_pkg: qdrant-x86_64-unknown-linux-musl-v{{qdrant_version}}.tar.gz",
+            "qdrant_pkg: qdrant-x86_64-unknown-linux-musl.tar.gz",
             qdrant_vars,
         )
         self.assertNotIn("gpu_enabled", qdrant_vars)

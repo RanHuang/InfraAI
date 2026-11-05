@@ -8,6 +8,9 @@
     file:
       path: '{{item}}'
       state: directory
+      owner: '{{ansible_user}}'
+      group: '{{ansible_user}}'
+    become: true
     with_items:
     - '{{ registry_data_dir }}'
 

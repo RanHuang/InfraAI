@@ -29,7 +29,9 @@ class ConfigureAnsibleInventory:
             "registry": self._config_registry,
             "langfuse": self._config_langfuse,
         }
-        for component in ("postgresql", "redis", "clickhouse", "minio", "caddy"):
+        for component in (
+            "postgresql", "redis", "clickhouse", "minio", "caddy", "qdrant",
+        ):
             self.component_methods[component] = self._config_component_hosts(
                 component
             )
