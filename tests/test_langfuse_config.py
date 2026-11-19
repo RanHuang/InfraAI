@@ -40,6 +40,36 @@ def test_tls_requires_yaml_boolean(value):
         })
 
 
+@pytest.mark.parametrize("value", ["true", 1, None])
+def test_external_tls_termination_requires_yaml_boolean(value):
+    with pytest.raises(ValueError, match="external_tls_terminated"):
+        normalize_langfuse({
+            "nodes": ["test-node"],
+            "langfuse": {
+                "domain": "runtime.example.test",
+                "external_tls_terminated": value,
+            },
+        })
+
+
+def test_external_tls_termination_keeps_caddy_http(tmp_path, monkeypatch):
+    configure = _configure(tmp_path, monkeypatch, {
+        "nodes": ["10.0.0.5"],
+        "dirs": ["/data"],
+        "langfuse": {
+            "domain": "runtime.example.test",
+            "external_tls_terminated": True,
+        },
+    })
+    configure.run("langfuse")
+
+    values = yaml.safe_load(
+        (tmp_path / "ansible" / "inventory" / "vars.yaml").read_text()
+    )
+    assert values["all"]["langfuse_settings"]["external_tls_terminated"] is True
+    assert values["all"]["caddy_tls_enabled"] is False
+
+
 @pytest.mark.parametrize(
     "domain", ["", "http://example.test", "a/b", "x\nz", "-bad.example.test"]
 )

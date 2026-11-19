@@ -1,5 +1,6 @@
 langfuse_defaults:
   tls_enabled: false
+  external_tls_terminated: false
   http_port: 80
   https_port: 443
   web_port: 3000

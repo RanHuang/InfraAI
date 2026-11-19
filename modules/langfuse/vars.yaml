@@ -34,11 +34,14 @@ langfuse_caddy_sites_dir: "{{ base_deploy_dir }}/caddy/sites.d"
 langfuse_caddy_site_file: "{{ langfuse_caddy_sites_dir }}/langfuse.caddy"
 
 langfuse_public_port_suffix: >-
-  {{ '' if (langfuse_config.tls_enabled and langfuse_config.https_port == 443)
-     or (not langfuse_config.tls_enabled and langfuse_config.http_port == 80)
-     else ':' ~ (langfuse_config.https_port if langfuse_config.tls_enabled
+  {{ '' if ((langfuse_config.tls_enabled or langfuse_config.external_tls_terminated)
+             and langfuse_config.https_port == 443)
+     or (not (langfuse_config.tls_enabled or langfuse_config.external_tls_terminated)
+         and langfuse_config.http_port == 80)
+     else ':' ~ (langfuse_config.https_port
+                 if (langfuse_config.tls_enabled or langfuse_config.external_tls_terminated)
                  else langfuse_config.http_port) }}
-langfuse_public_url: "{{ ('https://' if langfuse_config.tls_enabled else 'http://') ~ langfuse_config.domain ~ langfuse_public_port_suffix ~ langfuse_base_path }}"
+langfuse_public_url: "{{ ('https://' if (langfuse_config.tls_enabled or langfuse_config.external_tls_terminated) else 'http://') ~ langfuse_config.domain ~ langfuse_public_port_suffix ~ langfuse_base_path }}"
 
 langfuse_deployed_versions_file: "{{ langfuse_state_dir }}/deployed-versions.json"
 registry_endpoint: 127.0.0.1:5000

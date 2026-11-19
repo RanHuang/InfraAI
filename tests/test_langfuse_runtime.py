@@ -177,6 +177,22 @@ def test_https_public_url_omits_standard_port(runtime_module):
     )
 
 
+def test_external_tls_termination_uses_https_without_enabling_caddy_tls(
+    runtime_module
+):
+    config = {
+        "domain": "runtime.example.test",
+        "tls_enabled": False,
+        "external_tls_terminated": True,
+        "http_port": 80,
+        "https_port": 443,
+        "base_path": "/langfuse",
+    }
+    assert runtime_module.public_url(config) == (
+        "https://runtime.example.test/langfuse"
+    )
+
+
 def test_render_env_writes_only_application_files(
     runtime_module, config, secret_values, secret_module, connections, tmp_path
 ):

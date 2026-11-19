@@ -48,7 +48,7 @@ def load_config(root):
         if not key.startswith("LANGFUSE_"):
             continue
         name = key[len("LANGFUSE_"):].lower()
-        if name == "tls_enabled":
+        if name in ("tls_enabled", "external_tls_terminated"):
             if value not in ("true", "false"):
                 raise RuntimeFailure("runtime_config_invalid")
             config[name] = value == "true"
@@ -73,7 +73,7 @@ def load_connections(config):
 
 
 def public_url(config):
-    if config["tls_enabled"]:
+    if config["tls_enabled"] or config.get("external_tls_terminated", False):
         scheme, port, standard = "https", config["https_port"], 443
     else:
         scheme, port, standard = "http", config["http_port"], 80

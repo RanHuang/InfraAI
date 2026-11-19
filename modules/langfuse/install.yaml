@@ -141,6 +141,7 @@
       vars:
         domain: "{{ langfuse_config.domain }}"
         tls_enabled: "{{ langfuse_config.tls_enabled }}"
+        external_tls_terminated: "{{ langfuse_config.external_tls_terminated }}"
         http_port: "{{ langfuse_config.http_port }}"
         https_port: "{{ langfuse_config.https_port }}"
         web_port: "{{ langfuse_web_port }}"
