@@ -18,6 +18,59 @@
 - Web 和 Worker 镜像必须一同发布到本机 Registry，并以各自 digest 启动；
   任一镜像准备失败时不应切换应用。
 
+## 外部入口与排障
+
+浏览器流量可经独立的公网入口代理进入运行节点；该代理不是 Langfuse 组件的一部分。
+通用链路为：
+
+```text
+browser -> DNS / domain routing -> public ingress proxy
+        -> private runtime node:80 -> Caddy -> 127.0.0.1:3000 (Langfuse Web)
+```
+
+- 入口代理将 `/langfuse` 及其子路径转发到运行节点的 Caddy，`proxy_pass` 不带
+  URI 后缀以保留完整路径；不要向浏览器暴露 Web 的 `3000` 端口。
+- 入口代理须传递原始 `Host`。Caddy 站点片段的站点地址与
+  `NEXTAUTH_URL` 必须同时使用浏览器实际访问的域名和协议；二者由
+  `langfuse.domain`、端口和 TLS 设置共同生成。
+- Caddy 只反向代理到同机回环 Web 端口。数据库、Redis、ClickHouse 和 MinIO
+  不应成为公网入口。
+
+若入口返回 `200` 但响应体为空，先不要将其视为 Langfuse Web 健康。典型原因是入口代理
+传递了公网 `Host`，而 Caddy 站点仍只匹配旧的私网地址；请求未命中 `handle /langfuse*`，
+因此没有进入 Web。此时在运行节点分别以旧 Host 和浏览器使用的 Host 请求
+`http://127.0.0.1/langfuse`，可直接区分 Caddy Host 匹配问题和 Web 问题。
+
+建议按由外到内的顺序采集证据：
+
+1. 请求 `http[s]://<domain>/langfuse/api/public/health`，确认状态和 JSON 正文；
+   仅有 `200` 不足以证明请求已到达应用。
+2. 请求 `/langfuse`，确认返回 HTML 且页面的 `/langfuse/_next/...` 静态资源可访问。
+3. 在运行节点检查 Caddy 站点片段和 `web.env` 的 `NEXTAUTH_URL`、
+   `NEXT_PUBLIC_BASE_PATH`，不得读取或输出 `secrets.env`。
+4. 对比 `Host: <public-domain>` 和站点配置的 Host 的响应。若不同，先修正部署配置中的
+   `langfuse.domain`，再重入 Langfuse playbook；不要手工长期修改生成的 Caddy 片段。
+5. 重入后复查 Caddy、Web、Worker 的 systemd 状态，并执行组件 HTTP 与 trace 后检。
+
+## 访问与鉴权
+
+浏览器访问 `<public-url>/langfuse` 使用 Langfuse 自身的初始管理员账户，不依赖入口代理的
+Basic Auth。首次部署生成的登录账户和项目 API 密钥保存在运行节点的 root-only
+`<langfuse-home>/secrets.env`，文件权限应为 `0600 root:root`。
+
+在受控终端上仅按需读取以下变量：
+
+```bash
+sudo grep -E '^(LANGFUSE_INIT_USER_EMAIL|LANGFUSE_INIT_USER_PASSWORD)=' \
+  <langfuse-home>/secrets.env
+```
+
+- `LANGFUSE_INIT_USER_EMAIL` 与 `LANGFUSE_INIT_USER_PASSWORD` 用于浏览器登录。
+- `LANGFUSE_INIT_PROJECT_PUBLIC_KEY` 与 `LANGFUSE_INIT_PROJECT_SECRET_KEY` 用于项目 SDK、
+  OTLP 或 Public API 的项目级鉴权，不是浏览器密码。
+- 不要将上述命令输出写入聊天、工单、终端日志、脚本参数或仓库。不得删除 `secrets.env`
+  以尝试重置账号或密钥；密钥由首次部署生成，后续重入会复用。
+
 ## 初始化与恢复
 
 应用持有自己的数据库/ClickHouse 用户、MinIO 用户和 bucket，
