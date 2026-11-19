@@ -2,6 +2,7 @@ import re
 
 DEFAULTS = {
     "tls_enabled": False,
+    "external_tls_terminated": False,
     "http_port": 80,
     "https_port": 443,
     "web_port": 3000,
@@ -45,6 +46,10 @@ def normalize_langfuse(conf):
         )
     if type(result["tls_enabled"]) is not bool:
         raise ValueError("langfuse.tls_enabled must be a YAML boolean")
+    if type(result["external_tls_terminated"]) is not bool:
+        raise ValueError(
+            "langfuse.external_tls_terminated must be a YAML boolean"
+        )
     ports = []
     for key in DEFAULTS:
         if key.endswith("_port"):

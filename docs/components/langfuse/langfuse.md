@@ -33,6 +33,10 @@ browser -> DNS / domain routing -> public ingress proxy
 - 入口代理须传递原始 `Host`。Caddy 站点片段的站点地址与
   `NEXTAUTH_URL` 必须同时使用浏览器实际访问的域名和协议；二者由
   `langfuse.domain`、端口和 TLS 设置共同生成。
+- 当公网入口代理终止 TLS、运行节点仍以 HTTP 回源时，保持
+  `langfuse.tls_enabled: false`，设置 `langfuse.external_tls_terminated: true`。
+  该设置只将 `NEXTAUTH_URL` 和 Langfuse 后检使用的公开 URL 设为 HTTPS；
+  它不会让 Caddy 申请证书或改变内网回源协议。
 - Caddy 只反向代理到同机回环 Web 端口。数据库、Redis、ClickHouse 和 MinIO
   不应成为公网入口。
 

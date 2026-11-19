@@ -181,6 +181,7 @@ def test_runtime_env_template_is_non_secret(render_langfuse):
         "runtime.env.j2",
         domain="runtime.example.test",
         tls_enabled=False,
+        external_tls_terminated=False,
         http_port=80,
         https_port=443,
         web_port=3000,
@@ -197,5 +198,6 @@ def test_runtime_env_template_is_non_secret(render_langfuse):
     assert "LANGFUSE_BASE_PATH=/langfuse" in text
     assert "LANGFUSE_POSTGRESQL_CONNECTION=" in text
     assert "LANGFUSE_TLS_ENABLED=false" in text
+    assert "LANGFUSE_EXTERNAL_TLS_TERMINATED=false" in text
     assert "PASSWORD" not in text
     assert "SECRET" not in text

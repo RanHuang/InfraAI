@@ -7,6 +7,7 @@ dirs: # 数据盘挂载路径
 langfuse: # 单节点 Langfuse 观测运行时；domain 由操作者填写
   domain: "" # 操作者填写域名；不预置实际环境地址
   tls_enabled: false
+  external_tls_terminated: false # 公网入口代理负责 TLS 时设为 true
   http_port: 80
   https_port: 443
   web_port: 3000
