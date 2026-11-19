@@ -24,6 +24,7 @@
 | [Caddy](components/caddy/caddy.md) | 站点片段、ACME 状态 |
 | [Registry](components/registry/registry.md) | 回环访问、离线镜像与 digest 身份 |
 | [Langfuse](components/langfuse/langfuse.md) | 同机依赖、子路径镜像、trace 验证 |
+| [Pi Agent Trace 上报](components/langfuse/pi-agent-observability.md) | 官方与社区扩展、system prompt 采集与验证 |
 
 其他组件以 `modules/` 中的实现为入口。知识卡只补充操作限制和维护经验；
 失效的过程文档直接删除，历史变更从 Git 查阅。
