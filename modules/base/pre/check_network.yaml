@@ -5,7 +5,7 @@
     check_firewalld: true
     check_ipv6: true
     check_ipv4: true
-    check_iptables: true
+    check_iptables: "{{ base_check_iptables | default(true) | bool }}"
   tasks:
   # check multiple NIC
   - name: Show ansible default IPv4

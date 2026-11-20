@@ -31,6 +31,7 @@
     file:
       path: "{{item}}"
       state: absent
+    become: true
     with_items:
     - "{{registry_home}}"
     - "{{registry_deploy_dir}}"
@@ -39,4 +40,5 @@
     file:
       path: "{{ registry_data_dir }}"
       state: absent
+    become: true
     when: registry_purge_data | bool

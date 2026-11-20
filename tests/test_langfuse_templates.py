@@ -17,6 +17,7 @@ def renderer(directory):
         loader=jinja2.FileSystemLoader(str(directory)),
         undefined=jinja2.StrictUndefined,
         keep_trailing_newline=True,
+        trim_blocks=True,
     )
     environment.filters["quote"] = shlex.quote
 
@@ -74,8 +75,19 @@ def test_container_unit_waits_for_dependencies(render_langfuse):
         ],
         runtime_home="/opt/infra/langfuse",
     )
-    assert "PartOf=postgresql.service redis.service clickhouse.service minio.service" in unit
-    assert "After=docker.service" in unit
+    lines = unit.splitlines()
+    assert (
+        "Wants=docker.service postgresql.service redis.service "
+        "clickhouse.service minio.service"
+    ) in lines
+    assert (
+        "After=docker.service network-online.target postgresql.service "
+        "redis.service clickhouse.service minio.service"
+    ) in lines
+    assert (
+        "PartOf=postgresql.service redis.service clickhouse.service "
+        "minio.service"
+    ) in lines
     assert "ExecStartPre=/usr/bin/python3 /opt/infra/langfuse/runtime.py wait application-dependencies" in unit
     assert "Restart=on-failure" in unit
 

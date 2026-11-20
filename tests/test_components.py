@@ -131,6 +131,34 @@ def test_registry_uninstall_preserves_data_unless_explicitly_purged():
     assert "when: registry_purge_data | bool" in uninstall
 
 
+def test_registry_uninstall_removes_root_owned_paths_with_privilege_escalation():
+    uninstall = (MODULES / "registry" / "uninstall.yaml").read_text()
+    runtime = uninstall.split(
+        "- name: Delete Registry runtime files", 1
+    )[1].split(
+        "- name: Delete Registry data only when explicitly requested", 1
+    )[0]
+    data = uninstall.split(
+        "- name: Delete Registry data only when explicitly requested", 1
+    )[1]
+    assert "become: true" in runtime
+    assert "become: true" in data
+
+
+def test_base_iptables_check_is_strict_by_default_and_can_be_overridden():
+    check = (MODULES / "base" / "pre" / "check_network.yaml").read_text()
+    assert "base_check_iptables | default(true) | bool" in check
+    assert 'iptables_rules.stdout.find("DROP") != -1' in check
+
+
+def test_prepare_requires_an_existing_deployment_owned_data_root():
+    prepare = (ROOT / "prepare.sh").read_text()
+    assert 'LAST_DATA_DIR=$(yq eval' in prepare
+    assert 'if [ ! -d "$LAST_DATA_DIR" ]; then' in prepare
+    assert 'if [ ! -O "$LAST_DATA_DIR" ] || [ ! -w "$LAST_DATA_DIR" ]; then' in prepare
+    assert 'sudo mkdir -pv $DOWNLOAD_PACKAGES_DIR' not in prepare
+
+
 def test_registry_deployment_no_longer_mutates_etc_hosts():
     deploy = (MODULES / "registry" / "deploy.yaml").read_text()
     assert "set_registry_host.yaml" not in deploy
