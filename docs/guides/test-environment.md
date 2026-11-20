@@ -21,6 +21,8 @@ git diff --check
 ```
 
 这些检查不执行实机部署，不能代替服务、HTTP/HTTPS 或 trace 验收。
+本地测试保留配置生成、密钥处理、发布包和镜像状态、trace 失败与续传等行为验证；
+Ansible 任务权限、systemd 和服务配置通过实机验收核实，不逐项复制实现字段为断言。
 
 ## 实机验收
 
@@ -36,6 +38,8 @@ ansible-playbook -i ansible/inventory.yaml modules/langfuse/deploy.yaml --skip-t
 ```
 
 同配置重入应保留密钥和数据，不应重启无变化的服务。
+运行账号与目录归属按 [Ansible 约定](ansible-conventions.md) 核对，
+尤其是既有 root 所有的安装迁移后，服务账号能否读取配置、凭据和初始化状态。
 失败后先排查对应组件，修复后重新执行其 playbook；不要通过删除密钥或数据来重试。
 TLS 设置变更时重新生成相关库存，并将 Caddy 全局设置与 Langfuse 站点片段一同更新。
 容器组件重入前确认本机 Registry 可认证访问，发布后检查运行容器的启动引用为 digest，

@@ -8,7 +8,8 @@ PartOf={{ dependencies | join(' ') }}{{ '\n' }}
 
 [Service]
 Type=simple
-User=root
+User={{ runtime_user }}
+Group={{ runtime_user }}
 ExecStartPre=-{{ docker_bin }} rm -f {{ container_name }}
 ExecStartPre=/usr/bin/python3 {{ runtime_home }}/runtime.py wait application-dependencies
 ExecStart={{ start_script }}

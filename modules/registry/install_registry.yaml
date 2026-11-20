@@ -8,19 +8,29 @@
     file:
       path: '{{item}}'
       state: directory
-      owner: root
-      group: root
+      owner: '{{ansible_user}}'
+      group: '{{ansible_user}}'
       mode: "0700"
     become: true
     with_items:
     - '{{ registry_data_dir }}'
 
+  - name: Migrate Registry storage to the deployment account
+    file:
+      path: '{{ registry_data_dir }}'
+      state: directory
+      owner: '{{ansible_user}}'
+      group: '{{ansible_user}}'
+      recurse: true
+      follow: false
+    become: true
+
   - name: Create deploy directory for registry
     file:
       path: '{{item}}'
       state: directory
-      owner: root
-      group: root
+      owner: '{{ansible_user}}'
+      group: '{{ansible_user}}'
       mode: "0700"
     become: true
     with_items:
@@ -37,8 +47,8 @@
     unarchive:
       src: "{{ download_dir }}/{{ item }}"
       dest: "{{ registry_home }}"
-      owner: root
-      group: root
+      owner: '{{ansible_user}}'
+      group: '{{ansible_user}}'
       mode: "0755"
     become: true
     with_items:
@@ -49,8 +59,8 @@
       src: template/{{item}}
       dest: "{{registry_home}}/"
       mode: "0754"
-      owner: root
-      group: root
+      owner: '{{ansible_user}}'
+      group: '{{ansible_user}}'
     with_items:
     - start.sh
     become: true
@@ -59,8 +69,8 @@
     template:
       src: template/{{ item }}
       dest: "{{registry_home}}/"
-      owner: root
-      group: root
+      owner: '{{ansible_user}}'
+      group: '{{ansible_user}}'
       mode: "0600"
     with_items:
     - config.yml
@@ -76,6 +86,8 @@
     become: true
     with_items:
     - registry.service
+    vars:
+      runtime_user: '{{ansible_user}}'
 
   - name: Start docker registry
     systemd:

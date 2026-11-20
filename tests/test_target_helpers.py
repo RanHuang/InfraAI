@@ -62,7 +62,7 @@ def test_minio_profile_user_prefix(secret_module):
     assert len(values["MINIO_ROOT_PASSWORD"]) == 64
 
 
-def test_incomplete_existing_file_is_rejected(tmp_path, secret_module):
+def test_invalid_existing_secret_is_rejected(tmp_path, secret_module):
     path = tmp_path / "runtime" / "secrets.env"
     path.parent.mkdir(mode=0o700)
     os.chmod(path.parent, 0o700)

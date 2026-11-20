@@ -22,18 +22,68 @@
     - name: Inspect existing Registry data directory
       stat:
         path: "{{ registry_data_dir }}"
+        follow: false
       register: registry_data_directory
+      become: true
 
-    - name: Refuse implicit migration from a non-empty legacy data directory
+    - name: Require an existing Registry storage root to be a directory
+      assert:
+        that: registry_data_directory.stat.isdir | default(false)
+        fail_msg: registry_storage_migration_required
+      when: registry_data_directory.stat.exists
+
+    - name: Inspect existing Registry storage entries
       find:
         paths: "{{ registry_data_dir }}"
         file_type: any
         hidden: true
       register: registry_data_contents
       when: registry_data_directory.stat.exists
+      become: true
 
-    - name: Require explicit migration for existing Registry data
+    - name: Inspect the standard Registry storage layout
+      stat:
+        path: "{{ registry_data_dir }}/{{ item }}"
+        follow: false
+      loop:
+        - docker
+        - docker/registry
+        - docker/registry/v2
+      register: registry_storage_layout
+      when: registry_data_contents.matched | default(0) > 0
+      become: true
+
+    - name: Allow only empty or standard Registry storage
       assert:
-        that: registry_data_contents.matched | default(0) == 0
+        that:
+          - registry_data_contents.skipped_paths | default({}) | length == 0
+          - >-
+            registry_data_contents.matched == 0 or
+            ((registry_data_contents.files | map(attribute='path') | list) == [registry_data_dir ~ '/docker'] and
+             (registry_storage_layout.results | selectattr('stat.isdir', 'defined') |
+              selectattr('stat.isdir', 'equalto', true) | list | length) == 3)
         fail_msg: registry_storage_migration_required
       when: registry_data_directory.stat.exists
+
+    - name: Inspect entries in the recognized Registry layout
+      find:
+        paths: "{{ registry_data_dir }}/{{ item.path }}"
+        file_type: any
+        hidden: true
+      loop:
+        - { path: docker, children: [registry] }
+        - { path: docker/registry, children: [v2] }
+        - { path: docker/registry/v2, children: [blobs, repositories] }
+      register: registry_layout_contents
+      when: registry_data_contents.matched | default(0) > 0
+      become: true
+
+    - name: Refuse unknown entries or links in the Registry layout
+      assert:
+        that:
+          - item.skipped_paths | default({}) | length == 0
+          - (item.files | map(attribute='path') | map('basename') | difference(item.item.children) | length) == 0
+          - (item.files | selectattr('isdir', 'equalto', true) | list | length) == item.matched
+        fail_msg: registry_storage_migration_required
+      loop: "{{ registry_layout_contents.results | default([]) }}"
+      when: registry_data_contents.matched | default(0) > 0

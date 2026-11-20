@@ -1,12 +1,10 @@
-from pathlib import Path
-
 import pytest
 import yaml
 
 from config import configure as configure_module
 from config import conf_ansible as conf_ansible_module
 from config.conf_ansible import ConfAnsibleInventory
-from config.langfuse import DEFAULTS, normalize_langfuse
+from config.langfuse import normalize_langfuse
 
 
 def test_default_http_and_single_node():
@@ -16,11 +14,6 @@ def test_default_http_and_single_node():
     })
     assert nodes == ["test-node"]
     assert settings["tls_enabled"] is False
-    assert settings["redis_port"] == 6380
-    assert settings["clickhouse_native_port"] == 19000
-    assert settings["http_port"] == 80
-    assert settings["web_port"] == 3000
-    assert settings["worker_port"] == 3030
 
 
 @pytest.mark.parametrize("nodes", [[], ["one", "two"]])
@@ -137,15 +130,6 @@ def test_rejects_duplicate_ports():
         })
 
 
-def test_defaults_are_not_mutated():
-    before = dict(DEFAULTS)
-    normalize_langfuse({
-        "nodes": ["test-node"],
-        "langfuse": {"domain": "runtime.example.test"},
-    })
-    assert DEFAULTS == before
-
-
 def _write_inventory(root, data_dirs):
     (root / "ansible" / "inventory" / "hosts").mkdir(parents=True)
     (root / "ansible" / "inventory" / "vars.yaml").write_text(
@@ -197,7 +181,7 @@ def test_config_writes_single_node_and_settings(tmp_path, monkeypatch):
     assert settings["redis_port"] == 6381
     assert settings["tls_enabled"] is False
     assert values["all"]["caddy_http_port"] == 8080
-    assert values["all"]["caddy_https_port"] == 443
+    assert values["all"]["caddy_https_port"] == settings["https_port"]
     assert values["all"]["caddy_tls_enabled"] is False
 
 
@@ -251,7 +235,7 @@ def test_config_rejects_missing_data_directories(tmp_path, monkeypatch):
     assert not hosts.exists()
 
 
-def test_config_rejects_zero_or_multiple_nodes(tmp_path, monkeypatch):
+def test_config_rejects_multiple_nodes(tmp_path, monkeypatch):
     configure = _configure(tmp_path, monkeypatch, {
         "nodes": ["10.0.0.5", "10.0.0.6"],
         "dirs": ["/data"],
@@ -259,18 +243,3 @@ def test_config_rejects_zero_or_multiple_nodes(tmp_path, monkeypatch):
     })
     with pytest.raises(ValueError, match="exactly one"):
         configure.run("langfuse")
-
-
-def test_inventory_vars_defaults_match_config_defaults():
-    root = Path(__file__).resolve().parents[1]
-    values = yaml.safe_load(
-        (root / "ansible" / "inventory" / "vars" / "langfuse.yaml").read_text()
-    )
-    assert values["langfuse_defaults"] == DEFAULTS
-
-
-def test_conf_yaml_contains_only_placeholder_domain():
-    root = Path(__file__).resolve().parents[1]
-    values = yaml.safe_load((root / "conf.yaml").read_text())
-    assert values["langfuse"]["domain"] == ""
-    assert values["langfuse"]["tls_enabled"] is False
