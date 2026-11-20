@@ -39,6 +39,7 @@ gtar zcf $package \
     --exclude=${ProjectName}/docs \
     --exclude=${ProjectName}/AGENTS.md \
     --exclude=${ProjectName}/tests \
+    --exclude=${ProjectName}/.agents \
     --exclude=__pycache__ \
     --exclude=*.pyc \
     --exclude=*.pyo \
