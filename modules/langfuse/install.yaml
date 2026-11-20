@@ -1,6 +1,5 @@
 - name: Install the Langfuse application
   hosts: langfuse
-  become: true
   gather_facts: true
   vars_files:
     - vars.yaml
@@ -12,6 +11,7 @@
         daemon_reload: true
       when:
         - langfuse_web_was_active.stdout | default('') == 'active'
+      become: true
 
     - name: Restart Langfuse Worker
       ansible.builtin.systemd_service:
@@ -20,6 +20,7 @@
         daemon_reload: true
       when:
         - langfuse_worker_was_active.stdout | default('') == 'active'
+      become: true
   tasks:
     - name: Inspect existing Langfuse units
       ansible.builtin.command:
@@ -40,14 +41,28 @@
       ansible.builtin.file:
         path: "{{ item.path }}"
         state: directory
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "{{ item.mode }}"
       loop:
         - { path: "{{ langfuse_home }}", mode: "0700" }
         - { path: "{{ langfuse_state_dir }}", mode: "0700" }
         - { path: "{{ langfuse_cache_dir }}", mode: "0700" }
         - { path: "{{ langfuse_caddy_sites_dir }}", mode: "0755" }
+      become: true
+
+    - name: Migrate Langfuse control files to the deployment account
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        recurse: true
+        follow: false
+      loop:
+        - "{{ langfuse_home }}"
+        - "{{ langfuse_state_dir }}"
+      become: true
 
     - name: Detect the Docker binary
       ansible.builtin.command:
@@ -76,8 +91,8 @@
       ansible.builtin.copy:
         src: "{{ item.src }}"
         dest: "{{ langfuse_home }}/{{ item.name }}"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0700"
       loop:
         - { src: "{{ playbook_dir }}/../../utils/target/generate_secrets.py", name: generate_secrets.py }
@@ -104,8 +119,8 @@
             ]
           }
         dest: "{{ langfuse_home }}/policy.json"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0600"
 
     - name: Generate Langfuse secrets on first deployment
@@ -135,8 +150,8 @@
       ansible.builtin.template:
         src: template/runtime.env.j2
         dest: "{{ langfuse_runtime_env }}"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0600"
       vars:
         domain: "{{ langfuse_config.domain }}"
@@ -203,8 +218,8 @@
       ansible.builtin.template:
         src: template/container-start.sh.j2
         dest: "{{ langfuse_home }}/{{ item.name }}-start.sh"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0700"
       loop:
         - name: "{{ langfuse_web_container }}"
@@ -255,6 +270,8 @@
           - clickhouse.service
           - minio.service
         runtime_home: "{{ langfuse_home }}"
+        runtime_user: "{{ ansible_user }}"
+      become: true
 
     - name: Render the Langfuse Caddy site snippet
       ansible.builtin.template:
@@ -271,6 +288,7 @@
         base_path: "{{ langfuse_base_path }}"
         web_port: "{{ langfuse_web_port }}"
       register: langfuse_caddy_snippet
+      become: true
 
     - name: Inspect the Caddy unit before restarting it
       ansible.builtin.command:
@@ -286,7 +304,9 @@
         - langfuse_caddy_snippet is changed
         - langfuse_caddy_state.stdout | default('') == 'active'
       changed_when: true
+      become: true
 
     - name: Reload systemd after writing Langfuse units
       ansible.builtin.systemd_service:
         daemon_reload: true
+      become: true

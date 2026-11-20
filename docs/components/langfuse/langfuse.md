@@ -59,13 +59,13 @@ browser -> DNS / domain routing -> public ingress proxy
 ## 访问与鉴权
 
 浏览器访问 `<public-url>/langfuse` 使用 Langfuse 自身的初始管理员账户，不依赖入口代理的
-Basic Auth。首次部署生成的登录账户和项目 API 密钥保存在运行节点的 root-only
-`<langfuse-home>/secrets.env`，文件权限应为 `0600 root:root`。
+Basic Auth。首次部署生成的登录账户和项目 API 密钥保存在运行节点的
+`<langfuse-home>/secrets.env`，归部署账号所有，文件权限为 `0600`。
 
 在受控终端上仅按需读取以下变量：
 
 ```bash
-sudo grep -E '^(LANGFUSE_INIT_USER_EMAIL|LANGFUSE_INIT_USER_PASSWORD)=' \
+grep -E '^(LANGFUSE_INIT_USER_EMAIL|LANGFUSE_INIT_USER_PASSWORD)=' \
   <langfuse-home>/secrets.env
 ```
 

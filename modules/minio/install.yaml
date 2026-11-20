@@ -1,6 +1,5 @@
 - name: Install the generic MinIO service
   hosts: minio
-  become: true
   gather_facts: true
   vars_files:
     - vars.yaml
@@ -11,6 +10,7 @@
         state: restarted
         daemon_reload: true
       when: minio_was_active.stdout | default('') == 'active'
+      become: true
   tasks:
     - name: Inspect the existing MinIO unit
       ansible.builtin.command:
@@ -25,6 +25,7 @@
         system: true
         create_home: false
         shell: /usr/sbin/nologin
+      become: true
 
     - name: Create MinIO directories
       ansible.builtin.file:
@@ -39,6 +40,7 @@
         - { path: "{{ minio_config_dir }}", owner: root, group: "{{ minio_user }}", mode: "0750" }
         - { path: "{{ minio_secrets_dir }}", owner: root, group: root, mode: "0700" }
         - { path: "{{ minio_data_dir }}", owner: "{{ minio_user }}", group: "{{ minio_user }}", mode: "0750" }
+      become: true
 
     - name: Install the MinIO server binary
       ansible.builtin.copy:
@@ -47,6 +49,7 @@
         owner: root
         group: root
         mode: "0755"
+      become: true
 
     - name: Install the MinIO client binary
       ansible.builtin.copy:
@@ -55,6 +58,7 @@
         owner: root
         group: root
         mode: "0755"
+      become: true
 
     - name: Point the stable MinIO home at the installed version
       ansible.builtin.file:
@@ -73,6 +77,7 @@
       loop:
         - generate_secrets.py
         - render_file.py
+      become: true
 
     - name: Generate MinIO secrets on first deployment
       ansible.builtin.command:
@@ -84,6 +89,7 @@
           - minio
         creates: "{{ minio_secrets_file }}"
       no_log: true
+      become: true
 
     - name: Validate the MinIO secrets file
       ansible.builtin.command:
@@ -96,6 +102,7 @@
           - --validate
       changed_when: false
       no_log: true
+      become: true
 
     - name: Render the MinIO environment file
       ansible.builtin.command:
@@ -114,6 +121,7 @@
       changed_when: "'\"changed\": true' in minio_env_render.stdout"
       no_log: true
       notify: Restart MinIO service
+      become: true
 
     - name: Allow the MinIO service user to read its environment file
       ansible.builtin.file:
@@ -123,6 +131,7 @@
         group: "{{ minio_user }}"
         mode: "0640"
       notify: Restart MinIO service
+      become: true
 
     - name: Render the MinIO systemd unit
       ansible.builtin.template:
@@ -139,6 +148,7 @@
         api_port: "{{ minio_api_port }}"
         console_port: "{{ minio_console_port }}"
       notify: Restart MinIO service
+      become: true
 
     - name: Render the MinIO connection contract
       ansible.builtin.command:
@@ -158,6 +168,15 @@
       register: minio_connection_render
       changed_when: "'\"changed\": true' in minio_connection_render.stdout"
       no_log: true
+      become: true
+
+    - name: Allow the deployment account to read the MinIO connection contract
+      ansible.builtin.file:
+        path: "{{ minio_connection_file }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      become: true
 
     - name: Start MinIO
       ansible.builtin.systemd_service:
@@ -165,6 +184,7 @@
         enabled: true
         state: started
         daemon_reload: true
+      become: true
 
     - name: Wait for MinIO readiness
       ansible.builtin.uri:

@@ -5,6 +5,8 @@ After=docker.service network-online.target
 
 [Service]
 Type=simple
+User={{ runtime_user }}
+Group={{ runtime_user }}
 ExecStartPre=-{{ docker_bin }} rm -f {{ container }}
 ExecStart={{ home }}/start.sh
 ExecStop={{ docker_bin }} stop --time 60 {{ container }}

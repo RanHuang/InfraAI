@@ -1,6 +1,5 @@
 - name: Install the generic Redis service
   hosts: redis
-  become: true
   gather_facts: true
   vars_files:
     - vars.yaml
@@ -11,6 +10,7 @@
         state: restarted
         daemon_reload: true
       when: redis_was_active.stdout | default('') == 'active'
+      become: true
   tasks:
     - name: Inspect the existing Redis unit
       ansible.builtin.command:
@@ -23,14 +23,30 @@
       ansible.builtin.file:
         path: "{{ item.path }}"
         state: directory
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "{{ item.mode }}"
       loop:
         - { path: "{{ redis_deploy_dir }}", mode: "0755" }
         - { path: "{{ redis_config_dir }}", mode: "0700" }
         - { path: "{{ redis_data_dir }}", mode: "0700" }
         - { path: "{{ redis_log_dir }}", mode: "0700" }
+      become: true
+
+    - name: Migrate Redis files to the deployment account
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        recurse: true
+        follow: false
+      loop:
+        - "{{ redis_deploy_dir }}"
+        - "{{ redis_config_dir }}"
+        - "{{ redis_data_dir }}"
+        - "{{ redis_log_dir }}"
+      become: true
 
     - name: Load existing Redis version state
       ansible.builtin.stat:
@@ -42,8 +58,8 @@
         src: "{{ download_dir }}/{{ redis_pkg }}"
         dest: "{{ redis_deploy_dir }}"
         remote_src: false
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0755"
       when: not redis_binary.stat.exists
 
@@ -58,8 +74,8 @@
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../../utils/target/{{ item }}"
         dest: "{{ redis_config_dir }}/{{ item }}"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0700"
       loop:
         - generate_secrets.py
@@ -92,8 +108,8 @@
       ansible.builtin.template:
         src: template/redis.conf.j2
         dest: "{{ redis_config_template }}"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0600"
 
     - name: Render the Redis configuration with its secret
@@ -127,7 +143,9 @@
       vars:
         home: "{{ redis_home }}"
         config_file: "{{ redis_config_file }}"
+        runtime_user: "{{ ansible_user }}"
       notify: Restart Redis service
+      become: true
 
     - name: Render the Redis connection contract
       ansible.builtin.command:
@@ -151,6 +169,7 @@
         enabled: true
         state: started
         daemon_reload: true
+      become: true
 
     - name: Wait for Redis to answer PING
       ansible.builtin.shell: |

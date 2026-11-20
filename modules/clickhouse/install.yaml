@@ -1,6 +1,5 @@
 - name: Install the generic ClickHouse service
   hosts: clickhouse
-  become: true
   gather_facts: true
   vars_files:
     - vars.yaml
@@ -11,6 +10,7 @@
         state: restarted
         daemon_reload: true
       when: clickhouse_was_active.stdout | default('') == 'active'
+      become: true
   tasks:
     - name: Inspect the existing ClickHouse unit
       ansible.builtin.command:
@@ -25,6 +25,15 @@
         system: true
         create_home: false
         shell: /usr/sbin/nologin
+      become: true
+
+    - name: Allow the ClickHouse service user to traverse the data root
+      ansible.builtin.file:
+        path: "{{ data_dirs[0] }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0751"
+      become: true
 
     - name: Create ClickHouse directories
       ansible.builtin.file:
@@ -39,6 +48,7 @@
         - { path: "{{ clickhouse_secrets_dir }}", owner: root, group: root, mode: "0700" }
         - { path: "{{ clickhouse_data_dir }}", owner: "{{ clickhouse_user }}", group: "{{ clickhouse_user }}", mode: "0750" }
         - { path: "{{ clickhouse_log_dir }}", owner: "{{ clickhouse_user }}", group: "{{ clickhouse_user }}", mode: "0750" }
+      become: true
 
     - name: Check the installed ClickHouse binary
       ansible.builtin.stat:
@@ -54,6 +64,7 @@
         group: root
         mode: "0755"
       when: not clickhouse_binary.stat.exists
+      become: true
 
     - name: Point the stable ClickHouse home at the installed version
       ansible.builtin.file:
@@ -72,6 +83,7 @@
       loop:
         - generate_secrets.py
         - render_file.py
+      become: true
 
     - name: Generate ClickHouse secrets on first deployment
       ansible.builtin.command:
@@ -83,6 +95,7 @@
           - clickhouse
         creates: "{{ clickhouse_secrets_file }}"
       no_log: true
+      become: true
 
     - name: Validate the ClickHouse secrets file
       ansible.builtin.command:
@@ -95,6 +108,7 @@
           - --validate
       changed_when: false
       no_log: true
+      become: true
 
     - name: Render the ClickHouse users template
       ansible.builtin.template:
@@ -103,6 +117,7 @@
         owner: root
         group: root
         mode: "0600"
+      become: true
 
     - name: Render ClickHouse users with the administrator password hash
       ansible.builtin.command:
@@ -124,6 +139,7 @@
       changed_when: "'\"changed\": true' in clickhouse_users_render.stdout"
       no_log: true
       notify: Restart ClickHouse service
+      become: true
 
     - name: Render the ClickHouse server configuration
       ansible.builtin.template:
@@ -140,6 +156,7 @@
         users_file: "{{ clickhouse_users_file }}"
         max_memory_ratio: "{{ clickhouse_max_memory_ratio }}"
       notify: Restart ClickHouse service
+      become: true
 
     - name: Render the ClickHouse systemd unit
       ansible.builtin.template:
@@ -153,6 +170,7 @@
         home: "{{ clickhouse_home }}"
         config_file: "{{ clickhouse_config_dir }}/config.xml"
       notify: Restart ClickHouse service
+      become: true
 
     - name: Render the ClickHouse connection contract
       ansible.builtin.command:
@@ -172,6 +190,15 @@
       register: clickhouse_connection_render
       changed_when: "'\"changed\": true' in clickhouse_connection_render.stdout"
       no_log: true
+      become: true
+
+    - name: Allow the deployment account to read the ClickHouse connection contract
+      ansible.builtin.file:
+        path: "{{ clickhouse_connection_file }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      become: true
 
     - name: Start ClickHouse
       ansible.builtin.systemd_service:
@@ -179,6 +206,7 @@
         enabled: true
         state: started
         daemon_reload: true
+      become: true
 
     - name: Wait for the ClickHouse HTTP endpoint
       ansible.builtin.uri:

@@ -1,6 +1,5 @@
 - name: Install the generic PostgreSQL service
   hosts: postgresql
-  become: true
   gather_facts: true
   vars_files:
     - vars.yaml
@@ -11,6 +10,7 @@
         state: restarted
         daemon_reload: true
       when: postgresql_was_active.stdout | default('') == 'active'
+      become: true
   tasks:
     - name: Inspect the existing PostgreSQL unit
       ansible.builtin.command:
@@ -23,12 +23,23 @@
       ansible.builtin.file:
         path: "{{ item.path }}"
         state: directory
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "{{ item.mode }}"
       loop:
         - { path: "{{ postgresql_home }}", mode: "0700" }
         - { path: "{{ postgresql_cache_dir }}", mode: "0700" }
+      become: true
+
+    - name: Migrate PostgreSQL control files to the deployment account
+      ansible.builtin.file:
+        path: "{{ postgresql_home }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        recurse: true
+        follow: false
+      become: true
 
     - name: Inspect the PostgreSQL data directory
       ansible.builtin.stat:
@@ -43,6 +54,7 @@
         group: "{{ postgresql_gid }}"
         mode: "0700"
       when: not postgresql_data_state.stat.exists
+      become: true
 
     - name: Detect the Docker binary
       ansible.builtin.command:
@@ -70,8 +82,8 @@
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../../utils/target/{{ item }}"
         dest: "{{ postgresql_home }}/{{ item }}"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0700"
       loop:
         - generate_secrets.py
@@ -121,8 +133,8 @@
       ansible.builtin.template:
         src: template/start.sh.j2
         dest: "{{ postgresql_home }}/start.sh"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0700"
       vars:
         docker_bin: "{{ postgresql_docker_bin }}"
@@ -172,7 +184,9 @@
         docker_bin: "{{ postgresql_docker_bin }}"
         container: "{{ postgresql_container }}"
         home: "{{ postgresql_home }}"
+        runtime_user: "{{ ansible_user }}"
       notify: Restart PostgreSQL service
+      become: true
 
     - name: Render the PostgreSQL connection contract
       ansible.builtin.command:
@@ -198,6 +212,7 @@
         enabled: true
         state: started
         daemon_reload: true
+      become: true
 
     - name: Wait for PostgreSQL readiness
       ansible.builtin.command:

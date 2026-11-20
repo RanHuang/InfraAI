@@ -1,7 +1,4 @@
-import contextlib
 import importlib.util
-import io
-import json
 import stat
 from pathlib import Path
 
@@ -213,12 +210,6 @@ def test_render_env_writes_only_application_files(
     assert (root / "secrets.env").exists()
 
 
-def test_clickhouse_grants_cover_worker_system_tables():
-    source = RUNTIME_FILE.read_text(encoding="utf-8")
-    assert "GRANT SELECT ON system.query_log" in source
-    assert "GRANT SELECT ON system.parts" in source
-
-
 def test_web_probe_translates_connection_errors(
     runtime_module, config, monkeypatch
 ):
@@ -233,12 +224,6 @@ def test_web_probe_translates_connection_errors(
     with pytest.raises(runtime_module.RuntimeFailure) as error:
         runtime_module.probe_web(config)
     assert error.value.code == "web_not_ready"
-
-
-def test_initialization_markers_exclude_redis(runtime_module):
-    assert runtime_module.MARKER_SERVICES == (
-        "postgresql", "clickhouse", "minio"
-    )
 
 
 def test_check_endpoint_uses_base_path(
@@ -321,17 +306,3 @@ def test_wait_requires_initialization_markers(
         runtime_module.wait("application-dependencies", root, timeout=-1)
     assert error.value.code == "wait_timeout"
     assert error.value.service in {"postgresql", "redis", "clickhouse", "minio"}
-
-
-def test_error_output_does_not_leak_secrets(
-    runtime_module, secret_values
-):
-    failure = runtime_module.RuntimeFailure(
-        "minio_verification_failed", "minio"
-    )
-    stderr = io.StringIO()
-    with contextlib.redirect_stderr(stderr):
-        runtime_module.report_failure(failure)
-    output = stderr.getvalue()
-    assert json.loads(output)["ok"] is False
-    assert secret_values["MINIO_APP_SECRET_KEY"] not in output

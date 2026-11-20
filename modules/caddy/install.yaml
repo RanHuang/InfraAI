@@ -1,6 +1,5 @@
 - name: Install the generic Caddy entrypoint
   hosts: caddy
-  become: true
   gather_facts: true
   vars_files:
     - vars.yaml
@@ -11,6 +10,7 @@
         state: restarted
         daemon_reload: true
       when: caddy_was_active.stdout | default('') == 'active'
+      become: true
   tasks:
     - name: Inspect the existing Caddy unit
       ansible.builtin.command:
@@ -23,23 +23,25 @@
       ansible.builtin.file:
         path: "{{ item.path }}"
         state: directory
-        owner: root
-        group: root
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
         mode: "{{ item.mode }}"
       loop:
-        - { path: "{{ caddy_home }}", mode: "0700" }
-        - { path: "{{ caddy_sites_dir }}", mode: "0755" }
-        - { path: "{{ caddy_cache_dir }}", mode: "0700" }
-        - { path: "{{ caddy_data_dir }}", mode: "0700" }
-        - { path: "{{ caddy_config_dir }}", mode: "0700" }
+        - { path: "{{ caddy_home }}", owner: "{{ ansible_user }}", group: "{{ ansible_user }}", mode: "0700" }
+        - { path: "{{ caddy_sites_dir }}", owner: "{{ ansible_user }}", group: "{{ ansible_user }}", mode: "0755" }
+        - { path: "{{ caddy_cache_dir }}", owner: "{{ ansible_user }}", group: "{{ ansible_user }}", mode: "0700" }
+        - { path: "{{ caddy_data_dir }}", owner: root, group: root, mode: "0700" }
+        - { path: "{{ caddy_config_dir }}", owner: root, group: root, mode: "0700" }
+      become: true
 
     - name: Ensure the sites import glob always matches a file
       ansible.builtin.copy:
         content: "# Site snippets are managed by individual components.\n"
         dest: "{{ caddy_sites_dir }}/00-empty.caddy"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0644"
+      become: true
 
     - name: Detect the Docker binary
       ansible.builtin.command:
@@ -95,8 +97,8 @@
       ansible.builtin.template:
         src: template/Caddyfile.j2
         dest: "{{ caddy_home }}/Caddyfile"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0644"
       vars:
         http_port: "{{ caddy_entry_http_port }}"
@@ -104,23 +106,26 @@
         tls_enabled: "{{ caddy_entry_tls_enabled }}"
         sites_dir: /etc/caddy/sites.d
       notify: Restart Caddy service
+      become: true
 
     - name: Render the Caddy start script
       ansible.builtin.template:
         src: template/start.sh.j2
         dest: "{{ caddy_home }}/start.sh"
-        owner: root
-        group: root
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
         mode: "0700"
       vars:
         docker_bin: "{{ caddy_docker_bin }}"
         container: "{{ caddy_container }}"
         home: "{{ caddy_home }}"
+        runtime_user: "{{ ansible_user }}"
         sites_dir: "{{ caddy_sites_dir }}"
         data_dir: "{{ caddy_data_dir }}"
         config_dir: "{{ caddy_config_dir }}"
         image: "{{ caddy_image_reference }}"
       notify: Restart Caddy service
+      become: true
 
     - name: Render the Caddy systemd unit
       ansible.builtin.template:
@@ -133,7 +138,9 @@
         docker_bin: "{{ caddy_docker_bin }}"
         container: "{{ caddy_container }}"
         home: "{{ caddy_home }}"
+        runtime_user: "{{ ansible_user }}"
       notify: Restart Caddy service
+      become: true
 
     - name: Validate the Caddyfile with the offline image
       ansible.builtin.command:
@@ -164,3 +171,4 @@
         enabled: true
         state: started
         daemon_reload: true
+      become: true

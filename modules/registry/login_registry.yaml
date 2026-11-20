@@ -9,5 +9,4 @@
       set -eu
       . "{{ registry_client_env }}"
       printf '%s' "$REGISTRY_PASSWORD" | /usr/bin/docker login "{{ registry_endpoint }}" --username "$REGISTRY_USERNAME" --password-stdin
-    become: true
     no_log: true

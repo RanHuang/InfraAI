@@ -4,6 +4,8 @@ After=network-online.target
 
 [Service]
 Type=simple
+User={{ runtime_user }}
+Group={{ runtime_user }}
 ExecStart={{ home }}/redis-server {{ config_file }}
 ExecStop=/bin/kill -INT $MAINPID
 Restart=on-failure

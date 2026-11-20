@@ -1,26 +1,39 @@
+- name: Migrate image release cache to the deployment account
+  ansible.builtin.file:
+    path: "{{ image_release_cache_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    recurse: true
+    follow: false
+  become: true
+
 - name: Install image release helper
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../../utils/target/image_release.py"
     dest: "{{ image_release_home }}/image_release.py"
-    owner: root
-    group: root
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
     mode: "0700"
+  become: true
 
 - name: Transfer image release manifest
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/release-manifest.json"
     dest: "{{ image_release_cache_dir }}/release-manifest.json"
-    owner: root
-    group: root
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
     mode: "0600"
+  become: true
 
 - name: Transfer image archive for Registry publication
   ansible.builtin.copy:
     src: "{{ download_dir }}/{{ image_release_archive }}"
     dest: "{{ image_release_cache_dir }}/{{ image_release_archive }}"
-    owner: root
-    group: root
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
     mode: "0600"
+  become: true
 
 - name: Publish verified images to the local Registry
   ansible.builtin.command:

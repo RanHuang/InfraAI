@@ -2,6 +2,8 @@
 Description=docker registry
 
 [Service]
+User={{ runtime_user }}
+Group={{ runtime_user }}
 ExecStart={{ registry_home }}/start.sh
 
 Restart=always

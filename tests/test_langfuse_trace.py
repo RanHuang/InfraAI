@@ -77,6 +77,7 @@ class FakeLangfuse:
     def __init__(self):
         self.payload = None
         self.posts = []
+        self.gets = []
         self.trace_calls = 0
         self.post_status = 200
         self.post_body = {"partialSuccess": {"rejectedSpans": 0}}
@@ -132,6 +133,10 @@ def serve(fake):
             self._send(fake.post_status, fake.post_body)
 
         def do_GET(self):
+            fake.gets.append({
+                "path": self.path,
+                "authorization": self.headers.get("Authorization"),
+            })
             mode = fake.trace_sequence[
                 min(fake.trace_calls, len(fake.trace_sequence) - 1)
             ]
@@ -185,6 +190,13 @@ def test_run_check_posts_once_and_uses_v2_observations(
     assert fake.posts[0]["authorization"].startswith("Basic ")
     assert fake.trace_calls >= 3
     state = json.loads(state_file.read_text())
+    assert all(
+        request["path"] == (
+            "/langfuse/api/public/v2/observations?traceId=" + state["trace_id"]
+        )
+        and request["authorization"] == fake.posts[0]["authorization"]
+        for request in fake.gets
+    )
     assert state["posted"] is True
     assert state_file.stat().st_mode & 0o077 == 0
 
