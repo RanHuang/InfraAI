@@ -9,6 +9,10 @@ Langfuse Web/Worker 使用独立的 PostgreSQL、Redis、ClickHouse、MinIO 和 
 部署账号可免密 SSH 登录并免密 sudo。当前观测组件仅支持 Linux `x86_64`，
 目标端还需 `/usr/bin/python3`，Docker 可由组件安装。
 
+部署包默认放在部署账号的 `~/InfraAI`；用户明确指定其他位置时才使用该位置。
+持久化数据根目录默认是 `/data00`，执行前必须由操作者创建并确保归部署账号所有且可写。
+若该目录不存在、不是目录或权限不符，`prepare.sh` 会失败而不会创建或修改数据根目录。
+
 在仓库或部署包根目录执行：
 
 1. 编辑 `conf.yaml`：替换示例节点和数据盘路径，填写 `langfuse.domain`（不带协议或端口）。

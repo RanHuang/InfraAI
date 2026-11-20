@@ -1,9 +1,9 @@
 [Unit]
 Description={{ service_name }}
-Wants=docker.service{% for dep in dependencies %} {{ dep }}{% endfor %}
-After=docker.service network-online.target{% for dep in dependencies %} {{ dep }}{% endfor %}
+Wants=docker.service{% for dep in dependencies %} {{ dep }}{% endfor %}{{ '\n' }}
+After=docker.service network-online.target{% for dep in dependencies %} {{ dep }}{% endfor %}{{ '\n' }}
 {% if dependencies %}
-PartOf={{ dependencies | join(' ') }}
+PartOf={{ dependencies | join(' ') }}{{ '\n' }}
 {% endif %}
 
 [Service]
