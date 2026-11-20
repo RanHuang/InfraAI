@@ -6,6 +6,7 @@ InfraAI 部署 Linux 单节点 CPU AI Agent 基础设施。
 
 - 启动时只需读取本文件；需要部署入口时读 [README.md](README.md)。
 - 按任务从 [docs/index.md](docs/index.md) 选择指南或组件知识卡，不批量读取文档库。
+- 审核或精简文档、测试时使用项目级 [治理 Skill](.agents/skills/infraai-governance/SKILL.md)。
 - 以代码为事实来源；文档只记录必要操作、约束和维护经验，不复制版本、校验和、变量表或执行清单。
 
 ## 改动边界
@@ -13,7 +14,7 @@ InfraAI 部署 Linux 单节点 CPU AI Agent 基础设施。
 - 未经用户明确授权，不改变 `modules.list`、`install.sh`、`download.sh` 的组件选择、顺序及状态行为。
 - 未经明确批准的架构变更，不引入 GPU、CUDA、NVIDIA 或本地模型运行时依赖。
 - 组件变更只更新受影响的知识卡；新增卡按索引中的模板取舍内容。删除失效和重复内容，不保留环境地址、凭据或临时验收记录。
-- `docs/`、本文件、`tests/` 和缓存不进入发布包；不提交生成的归档、库存备份、运行时密钥或状态。
+- `docs/`、本文件、`tests/`、`.agents/` 和缓存不进入发布包；不提交生成的归档、库存备份、运行时密钥或状态。
 
 ## 部署位置
 

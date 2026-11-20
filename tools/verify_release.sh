@@ -9,6 +9,7 @@ DENY_PREFIXES=(
     "${ProjectName}/AGENTS.md"
     "${ProjectName}/.git/"
     "${ProjectName}/tests/"
+    "${ProjectName}/.agents/"
     "${ProjectName}/.pytest_cache/"
 )
 

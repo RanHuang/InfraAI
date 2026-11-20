@@ -10,7 +10,7 @@
 | 修改组件、库存或组件间契约 | [Ansible 约定](guides/ansible-conventions.md) |
 | 准备离线物料、检查发布包 | [离线制包](guides/offline-packaging.md) |
 | 配置测试环境、验证重部署和 trace | [测试指南](guides/test-environment.md) |
-| 扫描、取舍和清理知识文档 | [文档维护](guides/documentation-maintenance.md) |
+| 审核、取舍和清理文档与测试 | [文档与测试维护](guides/documentation-maintenance.md) |
 | 新增组件知识卡 | [最小模板](_template/component.md) |
 
 ## 组件维护

@@ -32,6 +32,7 @@ class ReleasePackageTests(unittest.TestCase):
                 f"{project_name}/docs/",
                 f"{project_name}/tests/",
                 f"{project_name}/AGENTS.md",
+                f"{project_name}/.agents/",
                 f"{project_name}/.git/",
                 f"{project_name}/.pytest_cache/",
             ):
@@ -103,6 +104,7 @@ class ReleasePackageTests(unittest.TestCase):
         cases = (
             ("clean", f"{project_name}/package.sh", 0),
             ("forbidden", f"{project_name}/docs/secret.md", 1),
+            ("project skill", f"{project_name}/.agents/skills/test/SKILL.md", 1),
             ("duplicate separator", f"{project_name}//docs/secret.md", 1),
             ("dot segment", f"{project_name}/./docs/secret.md", 1),
             ("parent segment", f"{project_name}/../docs/secret.md", 1),
