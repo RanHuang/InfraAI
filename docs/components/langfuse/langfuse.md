@@ -56,6 +56,22 @@ browser -> DNS / domain routing -> public ingress proxy
    `langfuse.domain`，再重入 Langfuse playbook；不要手工长期修改生成的 Caddy 片段。
 5. 重入后复查 Caddy、Web、Worker 的 systemd 状态，并执行组件 HTTP 与 trace 后检。
 
+## 从 HTTP 切换为 HTTPS
+
+1. 修改部署配置：`langfuse.domain` 使用浏览器实际访问的域名，`langfuse.tls_enabled: true`，
+   `langfuse.https_port` 保持 `443`。配置生成会把端口和 TLS 开关同步到 Caddy 共享值。
+2. 依次重入 Caddy 和 Langfuse。TLS 开启时 Caddyfile 不再写入 `auto_https off`，
+   Caddy 按域名自动申请证书并添加 HTTP 到 HTTPS 跳转；Langfuse 的站点片段和
+   `NEXTAUTH_URL` 也随之生成 HTTPS 地址。
+3. 切换前确认域名已解析到运行节点，节点安全组和主机防火墙放行 80/443；
+   ACME 与证书状态要求见 [Caddy](../caddy/caddy.md)。证书签发失败时 Caddy 不会静默回退 HTTP。
+4. 验证 HTTPS 入口：`/langfuse/api/public/health` 返回 JSON、页面和 `/langfuse/_next/...`
+   静态资源可访问、HTTP 请求返回跳转；证书问题查看 Caddy 的 ACME 日志，
+   之后重新执行 Langfuse 的 HTTP 与 trace 后检。
+
+切换后浏览器统一使用域名访问。不要混用 IP 和域名登录，登录回调会跳到 `NEXTAUTH_URL`
+指定的地址；也不要手工长期修改生成的站点片段。
+
 ## 访问与鉴权
 
 浏览器访问 `<public-url>/langfuse` 使用 Langfuse 自身的初始管理员账户，不依赖入口代理的
