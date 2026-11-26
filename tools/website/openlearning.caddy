@@ -1,0 +1,27 @@
+openlearning.fun, www.openlearning.fun {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory
+	}
+	root * /data00/openlearning-site/current
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	file_server {
+		hide .*
+	}
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+	log openlearning {
+		output file /var/log/caddy/openlearning-access.log {
+			mode 0600
+			roll_size 10MiB
+			roll_keep -1
+			roll_keep_for 4320h
+		}
+		format json
+	}
+}
