@@ -1,0 +1,55 @@
+name: ${PROJECT_NAME:-openwebui}
+services:
+  openwebui:
+    image: ${OPENWEBUI_IMAGE:?Set OPENWEBUI_IMAGE in release.env}
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3000}:8080"
+    volumes:
+      - ${DATA_ROOT:-/data00}/openwebui/data:/app/backend/data
+    env_file:
+      - path: runtime.env
+        format: raw
+    environment:
+      WEBUI_URL: ${WEBUI_URL:-http://127.0.0.1:3000}
+      WEBUI_AUTH: "true"
+      ENABLE_SIGNUP: "false"
+      ENABLE_PERSISTENT_CONFIG: "false"
+      ENABLE_CONTEXT_COMPACTION: "false"
+      ENABLE_OPENAI_API: "true"
+      OPENAI_API_BASE_URLS: https://openrouter.ai/api/v1
+      OPENAI_API_CONFIGS: '{"0":{"enable":true,"model_ids":[]}}'
+      DEFAULT_MODELS: ${DEFAULT_MODELS:-}
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_DIRECT_CONNECTIONS: "false"
+      ENABLE_API_KEY: "false"
+      ENABLE_TITLE_GENERATION: "false"
+      ENABLE_TAGS_GENERATION: "false"
+      ENABLE_FOLLOW_UP_GENERATION: "false"
+      ENABLE_AUTOCOMPLETE_GENERATION: "false"
+      ENABLE_EVALUATION_ARENA_MODELS: "false"
+      ENABLE_WEB_SEARCH: "false"
+      ENABLE_IMAGE_GENERATION: "false"
+      ENABLE_CODE_EXECUTION: "false"
+      ENABLE_CODE_INTERPRETER: "false"
+      ENABLE_VOICE_MODE: "false"
+      OFFLINE_MODE: "true"
+      HF_HUB_OFFLINE: "1"
+      RAG_EMBEDDING_ENGINE: ""
+      RAG_EMBEDDING_MODEL_AUTO_UPDATE: "false"
+      RAG_RERANKING_MODEL_AUTO_UPDATE: "false"
+      WHISPER_MODEL_AUTO_UPDATE: "false"
+      SCARF_NO_ANALYTICS: "true"
+      DO_NOT_TRACK: "true"
+      ANONYMIZED_TELEMETRY: "false"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 5

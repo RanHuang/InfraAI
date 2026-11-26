@@ -47,6 +47,11 @@ with tarfile.open(package, "r:gz") as archive:
             or any(ord(character) < 32 or ord(character) == 127 for character in name)
         ):
             violations.append(("noncanonical release asset path", name))
+        if name in (
+            f"{project_root}tools/openwebui/runtime.env",
+            f"{project_root}tools/openwebui/deployment.env",
+        ):
+            violations.append(("Open WebUI instance file in release", name))
 
 for message, name in violations:
     print(f"[verify] ERROR: {message}: {name!r}", file=sys.stderr)

@@ -40,6 +40,8 @@ gtar zcf $package \
     --exclude=${ProjectName}/AGENTS.md \
     --exclude=${ProjectName}/tests \
     --exclude=${ProjectName}/.agents \
+    --exclude=${ProjectName}/tools/openwebui/runtime.env \
+    --exclude=${ProjectName}/tools/openwebui/deployment.env \
     --exclude=__pycache__ \
     --exclude=*.pyc \
     --exclude=*.pyo \

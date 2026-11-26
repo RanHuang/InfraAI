@@ -36,6 +36,9 @@ Langfuse 入口固定为 `/langfuse`，默认 HTTP；启用 `langfuse.tls_enable
 
 ## 发布与维护
 
+独立的 Open WebUI + OpenRouter 工具见 [部署指南](docs/guides/openwebui-deployment.md)；
+SSH 访问、配置和备份恢复见 [使用说明](docs/guides/openwebui-usage.md)。
+
 在装有 GNU tar（命令名 `gtar`）的环境执行 `bash package.sh` 生成部署包，
 执行 `bash tools/verify_release.sh` 构建并校验发布边界。
 
