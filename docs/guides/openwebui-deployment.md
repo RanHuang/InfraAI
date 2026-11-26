@@ -100,6 +100,69 @@ curl --fail http://127.0.0.1:3000/ready
 真实生成会产生上游费用。要求固定提供商时，按使用说明设置路由，
 并用 OpenRouter 对应请求的 generation 记录核对实际 provider。
 
+## 公网域名 HTTPS 接入（可选）
+
+需要公网 HTTPS 访问且保持 Open WebUI 只监听回环端口时，可让入口主机上的
+Caddy 终止 TLS，再经 SSH 隧道转发到部署主机。Open WebUI 不支持子路径部署，
+必须使用独立子域名，不能挂在 `https://example.com/openui` 这类路径下。
+
+链路：浏览器 → 入口主机 Caddy（80/443、自动证书）→ 回环隧道端口 →
+SSH → 部署主机回环应用端口 → Open WebUI。
+
+前置条件：
+
+- 子域名显式解析到入口主机。通配符记录可能指向其他节点，不能代替显式记录。
+- 入口主机安全组和主机防火墙放行 80/443，ACME 验证依赖这两个端口可达。
+- 入口主机能用免密 SSH 登录部署主机，部署主机的应用端口仍只绑定回环。
+- 证书和 ACME 排障见 [Caddy](../components/caddy/caddy.md)。
+
+在入口主机创建隧道 unit，替换其中的占位符后启用：
+
+```ini
+[Unit]
+Description=SSH tunnel to Open WebUI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=入口主机登录账号
+ExecStart=/usr/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes \
+  -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+  -L 127.0.0.1:隧道端口:127.0.0.1:应用端口 \
+  部署账号@部署主机
+Restart=always
+RestartSec=5
+StartLimitIntervalSec=0
+
+[Install]
+WantedBy=multi-user.target
+```
+
+启用后先验证 `curl --fail http://127.0.0.1:隧道端口/ready`，再配置站点片段：
+
+```caddyfile
+https://子域名:443 {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory
+	}
+	reverse_proxy 127.0.0.1:隧道端口
+}
+```
+
+显式指定生产 CA 是必要约束：Caddy 2.10 在生产 CA 失败后会改用 staging
+验证并加载 staging 证书，浏览器不受信任；显式 issuer 后核对证书 issuer
+不含 staging 标记。入口主机与部署主机跨地域时，访问延迟会增加一跳。
+
+把应用配置中的 `WEBUI_URL` 改为对外地址 `https://子域名` 并重建容器，
+之后统一用域名登录。混用域名和 IP 登录会使回调地址不一致。
+
+验收：
+
+1. HTTP 请求跳转到 HTTPS；首页、登录页和 `/_app/` 静态资源返回 200。
+2. `/api/config` 返回 JSON，`/ws/socket.io` 以 HTTP/1.1 升级返回 101。
+3. 浏览器打开域名能渲染登录页，无失败的静态资源请求和控制台错误。
+4. 重启入口主机隧道 unit 和部署主机后，域名访问能自动恢复。
+
 ## 升级与迁移
 
 升级前完成可校验备份，检查新版本的数据迁移和配置兼容性，再调整固定镜像引用并重建。
