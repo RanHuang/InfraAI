@@ -111,6 +111,9 @@ class ReleasePackageTests(unittest.TestCase):
             ("absolute path", f"/{project_name}/package.sh", 1),
             ("outside project root", "docs/secret.md", 1),
             ("raw newline", f"{project_name}/safe\nname", 1),
+            ("openwebui runtime secrets", f"{project_name}/tools/openwebui/runtime.env", 1),
+            ("openwebui instance config", f"{project_name}/tools/openwebui/deployment.env", 1),
+            ("openwebui config template", f"{project_name}/tools/openwebui/deployment.env.example", 0),
         )
         with tempfile.TemporaryDirectory() as temp_dir:
             for name, member_name, expected_status in cases:
@@ -137,3 +140,24 @@ class ReleasePackageTests(unittest.TestCase):
                         self.assertEqual(result.returncode, 0, result.stderr)
                     else:
                         self.assertNotEqual(result.returncode, 0, result.stdout)
+
+    def test_packager_keeps_openwebui_template_and_excludes_instance_files(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project = Path(temp_dir) / ROOT.name
+            project.mkdir()
+            (project / ".git").symlink_to(ROOT / ".git", target_is_directory=True)
+            (project / "package.sh").write_bytes((ROOT / "package.sh").read_bytes())
+            tools = project / "tools" / "openwebui"
+            tools.mkdir(parents=True)
+            for name in ("runtime.env", "deployment.env", "deployment.env.example"):
+                (tools / name).write_text("controlled test fixture\n")
+            subprocess.run(
+                ["bash", "package.sh", "fixture"], cwd=project,
+                capture_output=True, text=True, check=True,
+            )
+            with tarfile.open(project / f"{ROOT.name}-fixture.tar.gz") as archive:
+                entries = archive.getnames()
+            prefix = f"{ROOT.name}/tools/openwebui/"
+            self.assertIn(prefix + "deployment.env.example", entries)
+            self.assertNotIn(prefix + "runtime.env", entries)
+            self.assertNotIn(prefix + "deployment.env", entries)
