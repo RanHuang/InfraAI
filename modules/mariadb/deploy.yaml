@@ -1,0 +1,11 @@
+- name: Download the pinned MariaDB native archive
+  import_playbook: download.yaml
+
+- name: Validate the MariaDB target
+  import_playbook: pre_check.yaml
+
+- name: Install MariaDB
+  import_playbook: install.yaml
+
+- name: Verify MariaDB
+  import_playbook: post_check.yaml

@@ -32,7 +32,7 @@ def render_module():
 
 
 @pytest.mark.parametrize(
-    "profile", ["postgresql", "redis", "clickhouse", "minio", "langfuse", "registry"]
+    "profile", ["postgresql", "mariadb", "redis", "clickhouse", "minio", "langfuse", "registry"]
 )
 def test_profile_generation_is_private_and_idempotent(
     tmp_path, secret_module, profile

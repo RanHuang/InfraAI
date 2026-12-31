@@ -1,0 +1,26 @@
+# Generic single-node MariaDB service using the official native binary tarball.
+mariadb_version: "10.11.18"
+mariadb_pkg: mariadb-10.11.18-linux-systemd-x86_64.tar.gz
+mariadb_sha256: "6766e45500266d8fba2253fcf99da5aad0338cba4bf1f13a0ee03da5407b3d71"
+mariadb_min_glibc: "2.19"
+mariadb_port: 3306
+mariadb_root_user: root
+mariadb_admin_database: mysql
+
+mariadb_home: "{{ base_deploy_dir }}/mariadb"
+mariadb_deploy_dir: "{{ base_deploy_dir }}/mariadb-{{ mariadb_version }}-linux-systemd-x86_64"
+mariadb_config_dir: "{{ base_deploy_dir }}/mariadb-config"
+mariadb_data_dir: "{{ data_dirs[0] }}/mariadb"
+mariadb_runtime_dir: "{{ base_tmp_dir | default(base_deploy_dir ~ '/tmp') }}/mariadb"
+mariadb_config_file: "{{ mariadb_config_dir }}/mariadb.cnf"
+mariadb_secrets_file: "{{ mariadb_config_dir }}/secrets.env"
+mariadb_client_template: "{{ mariadb_config_dir }}/mariadb-client.cnf.template"
+mariadb_client_file: "{{ mariadb_config_dir }}/mariadb-client.cnf"
+mariadb_bootstrap_template: "{{ mariadb_config_dir }}/bootstrap.sql.template"
+mariadb_bootstrap_sql: "{{ mariadb_config_dir }}/bootstrap.sql"
+mariadb_connection_file: "{{ mariadb_config_dir }}/connection.env"
+mariadb_data_version_file: "{{ mariadb_config_dir }}/data-version"
+mariadb_initialized_file: "{{ mariadb_config_dir }}/initialized"
+mariadb_socket: "{{ mariadb_runtime_dir }}/mariadb.sock"
+mariadb_pid_file: "{{ mariadb_runtime_dir }}/mariadb.pid"
+mariadb_unit: mariadb.service

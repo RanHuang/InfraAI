@@ -1,0 +1,11 @@
+[mysqld]
+basedir={{ home }}
+datadir={{ data_dir }}
+plugin_dir={{ home }}/lib/plugin
+socket={{ socket }}
+pid-file={{ pid_file }}
+port={{ port }}
+bind-address=0.0.0.0
+{% if skip_networking | bool %}
+skip-networking
+{% endif %}

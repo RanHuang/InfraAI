@@ -1,0 +1,223 @@
+- name: Reject an empty MariaDB inventory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require at least one MariaDB node
+      ansible.builtin.assert:
+        that:
+          - groups.get('mariadb', []) | length >= 1
+        fail_msg: MariaDB requires at least one configured node
+        quiet: true
+
+- name: Validate the MariaDB target and offline archive
+  hosts: mariadb
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Validate target platform and data directories
+      ansible.builtin.assert:
+        that:
+          - ansible_system == 'Linux'
+          - ansible_architecture == 'x86_64'
+          - data_dirs | length > 0
+        fail_msg: MariaDB currently supports Linux x86_64 only
+        quiet: true
+
+    - name: Validate the local MariaDB archive
+      ansible.builtin.stat:
+        path: "{{ download_dir }}/{{ mariadb_pkg }}"
+        checksum_algorithm: sha256
+        get_checksum: true
+      delegate_to: localhost
+      become: false
+      register: mariadb_local_artifact
+
+    - name: Require a valid offline MariaDB archive
+      ansible.builtin.assert:
+        that:
+          - mariadb_local_artifact.stat.exists
+          - mariadb_local_artifact.stat.checksum == mariadb_sha256
+        fail_msg: Missing or invalid MariaDB native archive
+        quiet: true
+
+    - name: Reject unsafe MariaDB archive paths and links
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import posixpath
+            import sys
+            import tarfile
+
+            with tarfile.open(sys.argv[1], "r:gz") as archive:
+                for member in archive:
+                    name = posixpath.normpath(member.name)
+                    if name.startswith("/") or name == ".." or name.startswith("../"):
+                        raise SystemExit(3)
+                    if member.issym() or member.islnk():
+                        if member.linkname.startswith("/"):
+                            raise SystemExit(4)
+                        if member.issym():
+                            target = posixpath.normpath(
+                                posixpath.join(posixpath.dirname(name), member.linkname)
+                            )
+                        else:
+                            target = posixpath.normpath(member.linkname)
+                        if target == ".." or target.startswith("../"):
+                            raise SystemExit(4)
+          - "{{ download_dir }}/{{ mariadb_pkg }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+    - name: Read the target glibc version
+      ansible.builtin.command:
+        argv: [getconf, GNU_LIBC_VERSION]
+      register: mariadb_glibc
+      changed_when: false
+      failed_when: false
+
+    - name: Require a compatible glibc version
+      ansible.builtin.assert:
+        that:
+          - mariadb_glibc.rc == 0
+          - mariadb_glibc.stdout.split()[1] is version(mariadb_min_glibc, '>=')
+        fail_msg: MariaDB systemd binary tarballs require glibc 2.19 or newer; CentOS 7 is unsupported
+        quiet: true
+
+    - name: Verify Python, Perl and systemd prerequisites
+      ansible.builtin.command:
+        argv: "{{ item }}"
+      loop:
+        - [test, -x, /usr/bin/python3]
+        - [test, -d, /run/systemd/system]
+        - [sh, -c, command -v perl]
+      changed_when: false
+      register: mariadb_prerequisites
+      failed_when: false
+
+    - name: Require working Python, Perl and systemd
+      ansible.builtin.assert:
+        that:
+          - mariadb_prerequisites.results | rejectattr('rc', 'equalto', 0) | list | length == 0
+        fail_msg: mariadb_prerequisites_failed
+        quiet: true
+
+    - name: Inspect the persistent data root
+      ansible.builtin.stat:
+        path: "{{ data_dirs[0] }}"
+      register: mariadb_data_root
+
+    - name: Check persistent data root writability
+      ansible.builtin.command:
+        argv: [test, -w, "{{ data_dirs[0] }}"]
+      changed_when: false
+      register: mariadb_data_root_writable
+      failed_when: false
+
+    - name: Require a usable persistent data root
+      ansible.builtin.assert:
+        that:
+          - mariadb_data_root.stat.exists
+          - mariadb_data_root.stat.isdir | default(false)
+          - mariadb_data_root.stat.pw_name | default('') == ansible_user
+          - mariadb_data_root_writable.rc == 0
+        fail_msg: mariadb_data_root_invalid
+        quiet: true
+
+    - name: Check the MariaDB port
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -c
+          - |
+            import socket
+            import sys
+            sock = socket.socket()
+            try:
+                sock.bind(("0.0.0.0", int(sys.argv[1])))
+            except OSError:
+                sys.exit(3)
+            finally:
+                sock.close()
+          - "{{ mariadb_port }}"
+      changed_when: false
+      register: mariadb_port_check
+      failed_when: false
+
+    - name: Allow the port only when this component already owns the listener
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ mariadb_unit }}"]
+      when: mariadb_port_check.rc != 0
+      register: mariadb_existing_unit
+      changed_when: false
+      failed_when: false
+
+    - name: Reject a port held by another process
+      ansible.builtin.assert:
+        that:
+          - mariadb_port_check.rc == 0 or mariadb_existing_unit.stdout | default('') == 'active'
+        fail_msg: port_conflict
+        quiet: true
+
+    - name: Inspect the MariaDB data directory
+      ansible.builtin.stat:
+        path: "{{ mariadb_data_dir }}"
+      register: mariadb_data_state
+
+    - name: List existing MariaDB data entries
+      ansible.builtin.find:
+        paths: "{{ mariadb_data_dir }}"
+        recurse: false
+        hidden: true
+        file_type: any
+      when: mariadb_data_state.stat.isdir | default(false)
+      register: mariadb_data_entries
+
+    - name: Inspect the MariaDB data version marker
+      ansible.builtin.stat:
+        path: "{{ mariadb_data_version_file }}"
+      register: mariadb_data_version
+
+    - name: Read the MariaDB data version marker
+      ansible.builtin.slurp:
+        src: "{{ mariadb_data_version_file }}"
+      when: mariadb_data_version.stat.exists
+      register: mariadb_data_version_content
+
+    - name: Inspect the MariaDB initialization marker
+      ansible.builtin.stat:
+        path: "{{ mariadb_initialized_file }}"
+      register: mariadb_initialized_state
+
+    - name: Reject unmanaged MariaDB data
+      ansible.builtin.assert:
+        that:
+          - >-
+            (mariadb_data_entries.matched | default(0) | int == 0)
+            or mariadb_data_version.stat.exists
+        fail_msg: mariadb_unmanaged_data_directory
+        quiet: true
+
+    - name: Reject a missing initialized MariaDB data directory
+      ansible.builtin.assert:
+        that:
+          - >-
+            not mariadb_initialized_state.stat.exists
+            or (mariadb_data_entries.matched | default(0) | int > 0)
+        fail_msg: mariadb_initialized_data_missing
+        quiet: true
+
+    - name: Reject an unsupported MariaDB data version
+      ansible.builtin.assert:
+        that:
+          - >-
+            mariadb_data_version_content.content is not defined
+            or (mariadb_data_version_content.content | b64decode | trim == mariadb_version)
+        fail_msg: unsupported_mariadb_data_version
+        quiet: true

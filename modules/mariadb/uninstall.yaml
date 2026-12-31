@@ -1,0 +1,39 @@
+- name: Remove the MariaDB unit without touching persistent data
+  hosts: mariadb
+  become: true
+  gather_facts: false
+  vars:
+    mariadb_enable_uninstall: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require explicit uninstall enablement
+      ansible.builtin.meta: end_play
+      when: not mariadb_enable_uninstall
+
+    - name: Stop and disable the MariaDB unit
+      ansible.builtin.systemd_service:
+        name: "{{ mariadb_unit }}"
+        enabled: false
+        state: stopped
+
+    - name: Remove the MariaDB unit file
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ mariadb_unit }}"
+        state: absent
+
+    - name: Inspect the stable MariaDB home
+      ansible.builtin.stat:
+        path: "{{ mariadb_home }}"
+        follow: false
+      register: mariadb_home_state
+
+    - name: Remove only the stable MariaDB symbolic link
+      ansible.builtin.file:
+        path: "{{ mariadb_home }}"
+        state: absent
+      when: mariadb_home_state.stat.islnk | default(false)
+
+    - name: Reload systemd after removing the unit
+      ansible.builtin.systemd_service:
+        daemon_reload: true

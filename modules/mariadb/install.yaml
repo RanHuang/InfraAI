@@ -1,0 +1,345 @@
+- name: Install the generic MariaDB native service
+  hosts: mariadb
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  handlers:
+    - name: Restart MariaDB service
+      ansible.builtin.systemd_service:
+        name: "{{ mariadb_unit }}"
+        state: restarted
+        daemon_reload: true
+      become: true
+
+  tasks:
+    - name: Create MariaDB state directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ mariadb_config_dir }}", mode: "0700" }
+        - { path: "{{ mariadb_data_dir }}", mode: "0700" }
+        - { path: "{{ mariadb_runtime_dir }}", mode: "0700" }
+      become: true
+
+    - name: Check the installed MariaDB server binary
+      ansible.builtin.stat:
+        path: "{{ mariadb_deploy_dir }}/bin/mariadbd"
+      register: mariadb_binary
+
+    - name: Install the MariaDB native binaries
+      ansible.builtin.unarchive:
+        src: "{{ download_dir }}/{{ mariadb_pkg }}"
+        dest: "{{ base_deploy_dir }}"
+        remote_src: false
+        owner: root
+        group: root
+      when: not mariadb_binary.stat.exists
+      become: true
+
+    - name: Point the stable MariaDB home at the installed version
+      ansible.builtin.file:
+        src: "{{ mariadb_deploy_dir }}"
+        dest: "{{ mariadb_home }}"
+        state: link
+        force: true
+      become: true
+      notify: Restart MariaDB service
+
+    - name: Verify MariaDB shared library resolution
+      ansible.builtin.command:
+        argv: [ldd, "{{ item }}"]
+      loop:
+        - "{{ mariadb_home }}/bin/mariadbd"
+        - "{{ mariadb_home }}/bin/mariadb"
+      register: mariadb_ldd
+      changed_when: false
+      failed_when: >-
+        mariadb_ldd.rc != 0
+        or 'not found' in (mariadb_ldd.stdout + mariadb_ldd.stderr)
+
+    - name: Verify the installed MariaDB programs
+      ansible.builtin.command:
+        argv: "{{ item }}"
+      loop:
+        - ["{{ mariadb_home }}/bin/mariadbd", --no-defaults, --version]
+        - ["{{ mariadb_home }}/bin/mariadb", --no-defaults, --version]
+      register: mariadb_program_version
+      changed_when: false
+      failed_when: mariadb_program_version.rc != 0 or mariadb_version not in mariadb_program_version.stdout
+
+    - name: Install target-side helpers
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../utils/target/{{ item }}"
+        dest: "{{ mariadb_config_dir }}/{{ item }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0700"
+      loop:
+        - generate_secrets.py
+        - render_file.py
+
+    - name: Generate MariaDB secrets on first deployment
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ mariadb_config_dir }}/generate_secrets.py"
+          - "{{ mariadb_secrets_file }}"
+          - --profile
+          - mariadb
+        creates: "{{ mariadb_secrets_file }}"
+      no_log: true
+
+    - name: Validate the MariaDB secrets file
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ mariadb_config_dir }}/generate_secrets.py"
+          - "{{ mariadb_secrets_file }}"
+          - --profile
+          - mariadb
+          - --validate
+      changed_when: false
+      no_log: true
+
+    - name: Render the MariaDB client configuration template
+      ansible.builtin.template:
+        src: template/client.cnf.j2
+        dest: "{{ mariadb_client_template }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      vars:
+        root_user: "{{ mariadb_root_user }}"
+
+    - name: Render the private MariaDB client configuration
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ mariadb_config_dir }}/render_file.py"
+          - --mode
+          - template
+          - --template
+          - "{{ mariadb_client_template }}"
+          - --secrets
+          - "{{ mariadb_secrets_file }}"
+          - --output
+          - "{{ mariadb_client_file }}"
+          - __TARGET_MARIADB_ROOT_PASSWORD__=@MARIADB_ROOT_PASSWORD
+      register: mariadb_client_render
+      changed_when: "'\"changed\": true' in mariadb_client_render.stdout"
+      no_log: true
+
+    - name: Render the MariaDB connection contract
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ mariadb_config_dir }}/render_file.py"
+          - --secrets
+          - "{{ mariadb_secrets_file }}"
+          - --output
+          - "{{ mariadb_connection_file }}"
+          - MARIADB_HOST=127.0.0.1
+          - "MARIADB_PORT={{ mariadb_port }}"
+          - MARIADB_ROOT_USER=@MARIADB_ROOT_USER
+          - MARIADB_ROOT_PASSWORD=@MARIADB_ROOT_PASSWORD
+          - "MARIADB_ADMIN_DATABASE={{ mariadb_admin_database }}"
+          - "MARIADB_SOCKET={{ mariadb_socket }}"
+      register: mariadb_connection_render
+      changed_when: "'\"changed\": true' in mariadb_connection_render.stdout"
+      no_log: true
+
+    - name: Inspect the MariaDB system tables
+      ansible.builtin.stat:
+        path: "{{ mariadb_data_dir }}/mysql"
+      register: mariadb_system_tables
+
+    - name: Inspect the MariaDB initialization marker
+      ansible.builtin.stat:
+        path: "{{ mariadb_initialized_file }}"
+      register: mariadb_initialized_state
+
+    - name: Determine whether MariaDB bootstrap is required
+      ansible.builtin.set_fact:
+        mariadb_bootstrap_required: "{{ not mariadb_initialized_state.stat.exists }}"
+
+    - name: Record the MariaDB data version before initialization
+      ansible.builtin.copy:
+        content: "{{ mariadb_version }}\n"
+        dest: "{{ mariadb_data_version_file }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      when: not mariadb_system_tables.stat.exists
+
+    - name: Render the MariaDB bootstrap or stable configuration
+      ansible.builtin.template:
+        src: template/mariadb.cnf.j2
+        dest: "{{ mariadb_config_file }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      vars:
+        home: "{{ mariadb_home }}"
+        data_dir: "{{ mariadb_data_dir }}"
+        socket: "{{ mariadb_socket }}"
+        pid_file: "{{ mariadb_pid_file }}"
+        port: "{{ mariadb_port }}"
+        skip_networking: "{{ mariadb_bootstrap_required }}"
+      notify: Restart MariaDB service
+
+    - name: Render the MariaDB systemd unit
+      ansible.builtin.template:
+        src: template/mariadb.service.j2
+        dest: "/etc/systemd/system/{{ mariadb_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        home: "{{ mariadb_home }}"
+        config_file: "{{ mariadb_config_file }}"
+        runtime_user: "{{ ansible_user }}"
+      become: true
+      notify: Restart MariaDB service
+
+    - name: Initialize the MariaDB system tables
+      ansible.builtin.command:
+        argv:
+          - "{{ mariadb_home }}/scripts/mariadb-install-db"
+          - "--defaults-file={{ mariadb_config_file }}"
+          - --auth-root-authentication-method=socket
+          - "--auth-root-socket-user={{ ansible_user }}"
+          - --skip-test-db
+          - "--user={{ ansible_user }}"
+      when: not mariadb_system_tables.stat.exists
+
+    - name: Apply the bootstrap configuration
+      ansible.builtin.meta: flush_handlers
+
+    - name: Start MariaDB
+      ansible.builtin.systemd_service:
+        name: "{{ mariadb_unit }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
+
+    - name: Wait for the private MariaDB bootstrap socket
+      ansible.builtin.command:
+        argv:
+          - "{{ mariadb_home }}/bin/mariadb-admin"
+          - "--defaults-extra-file={{ mariadb_client_file }}"
+          - "--socket={{ mariadb_socket }}"
+          - ping
+      register: mariadb_socket_ready
+      retries: 60
+      delay: 2
+      until: mariadb_socket_ready.rc == 0
+      changed_when: false
+      no_log: true
+      become: true
+
+    - name: Render the MariaDB bootstrap SQL template
+      ansible.builtin.template:
+        src: template/bootstrap.sql.j2
+        dest: "{{ mariadb_bootstrap_template }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      vars:
+        root_user: "{{ mariadb_root_user }}"
+        runtime_user: "{{ ansible_user }}"
+      when: mariadb_bootstrap_required
+
+    - name: Render the private MariaDB bootstrap SQL
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ mariadb_config_dir }}/render_file.py"
+          - --mode
+          - template
+          - --template
+          - "{{ mariadb_bootstrap_template }}"
+          - --secrets
+          - "{{ mariadb_secrets_file }}"
+          - --output
+          - "{{ mariadb_bootstrap_sql }}"
+          - __TARGET_MARIADB_ROOT_PASSWORD__=@MARIADB_ROOT_PASSWORD
+      register: mariadb_bootstrap_render
+      changed_when: "'\"changed\": true' in mariadb_bootstrap_render.stdout"
+      no_log: true
+      when: mariadb_bootstrap_required
+
+    - name: Secure the MariaDB bootstrap accounts
+      ansible.builtin.shell: |
+        set -eu
+        "{{ mariadb_home }}/bin/mariadb" \
+          --defaults-extra-file="{{ mariadb_client_file }}" \
+          --socket="{{ mariadb_socket }}" \
+          --database=mysql < "{{ mariadb_bootstrap_sql }}"
+      changed_when: false
+      no_log: true
+      become: true
+      when: mariadb_bootstrap_required
+
+    - name: Record completed MariaDB initialization
+      ansible.builtin.copy:
+        content: "{{ mariadb_version }}\n"
+        dest: "{{ mariadb_initialized_file }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      register: mariadb_initialized_mark
+      when: mariadb_bootstrap_required
+
+    - name: Remove MariaDB bootstrap SQL files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ mariadb_bootstrap_template }}"
+        - "{{ mariadb_bootstrap_sql }}"
+      when: mariadb_bootstrap_required
+
+    - name: Mark MariaDB bootstrap as complete
+      ansible.builtin.set_fact:
+        mariadb_bootstrap_required: false
+      when: mariadb_initialized_mark.changed | default(false)
+
+    - name: Enable the stable MariaDB network configuration
+      ansible.builtin.template:
+        src: template/mariadb.cnf.j2
+        dest: "{{ mariadb_config_file }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      vars:
+        home: "{{ mariadb_home }}"
+        data_dir: "{{ mariadb_data_dir }}"
+        socket: "{{ mariadb_socket }}"
+        pid_file: "{{ mariadb_pid_file }}"
+        port: "{{ mariadb_port }}"
+        skip_networking: "{{ mariadb_bootstrap_required }}"
+      notify: Restart MariaDB service
+
+    - name: Apply the stable MariaDB configuration
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for authenticated MariaDB TCP connections
+      ansible.builtin.command:
+        argv:
+          - "{{ mariadb_home }}/bin/mariadb-admin"
+          - "--defaults-extra-file={{ mariadb_client_file }}"
+          - --host=127.0.0.1
+          - "--port={{ mariadb_port }}"
+          - --protocol=TCP
+          - ping
+      register: mariadb_tcp_ready
+      retries: 60
+      delay: 2
+      until: mariadb_tcp_ready.rc == 0
+      changed_when: false
+      no_log: true

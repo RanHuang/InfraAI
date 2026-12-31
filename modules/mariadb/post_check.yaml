@@ -1,0 +1,62 @@
+- name: Verify the generic MariaDB service
+  hosts: mariadb
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require the MariaDB unit to be active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ mariadb_unit }}"]
+      register: mariadb_active
+      retries: 20
+      delay: 3
+      until: mariadb_active.stdout == 'active'
+      changed_when: false
+
+    - name: Require the MariaDB unit to be enabled
+      ansible.builtin.command:
+        argv: [systemctl, is-enabled, "{{ mariadb_unit }}"]
+      register: mariadb_enabled
+      changed_when: false
+
+    - name: Require MariaDB to accept authenticated TCP connections
+      ansible.builtin.command:
+        argv:
+          - "{{ mariadb_home }}/bin/mariadb-admin"
+          - "--defaults-extra-file={{ mariadb_client_file }}"
+          - --host=127.0.0.1
+          - "--port={{ mariadb_port }}"
+          - --protocol=TCP
+          - ping
+      register: mariadb_ready
+      retries: 20
+      delay: 3
+      until: mariadb_ready.rc == 0
+      changed_when: false
+      no_log: true
+
+    - name: Verify the MariaDB version, listen address and authenticated query
+      ansible.builtin.command:
+        argv:
+          - "{{ mariadb_home }}/bin/mariadb"
+          - "--defaults-extra-file={{ mariadb_client_file }}"
+          - --host=127.0.0.1
+          - "--port={{ mariadb_port }}"
+          - --protocol=TCP
+          - --batch
+          - --skip-column-names
+          - --execute
+          - >-
+            SELECT IF(VERSION() = '{{ mariadb_version }}'
+            OR VERSION() LIKE '{{ mariadb_version }}-%', 1, 0), 1,
+            IF(@@bind_address = '0.0.0.0', 1, 0)
+      register: mariadb_query
+      changed_when: false
+      no_log: true
+
+    - name: Require the expected MariaDB version, listen address and query result
+      ansible.builtin.assert:
+        that:
+          - mariadb_query.stdout.split() == ['1', '1', '1']
+        fail_msg: mariadb_version_bind_or_query_failed
+        quiet: true
