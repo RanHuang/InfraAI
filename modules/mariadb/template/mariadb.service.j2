@@ -1,0 +1,19 @@
+[Unit]
+Description=MariaDB single-node native service
+After=network-online.target
+
+[Service]
+Type=simple
+User={{ runtime_user }}
+Group={{ runtime_user }}
+ExecStart={{ home }}/bin/mariadbd --defaults-file={{ config_file }}
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=300
+TimeoutStopSec=300
+LimitNOFILE=65535
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -3,6 +3,7 @@ base
 docker
 registry
 postgresql
+mariadb
 redis
 clickhouse
 minio

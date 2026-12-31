@@ -44,6 +44,7 @@ class ReleasePackageTests(unittest.TestCase):
                 f"{project_name}/install.sh",
                 f"{project_name}/config/configure.py",
                 f"{project_name}/modules/postgresql/deploy.yaml",
+                f"{project_name}/modules/mariadb/deploy.yaml",
                 f"{project_name}/modules/redis/deploy.yaml",
                 f"{project_name}/modules/clickhouse/deploy.yaml",
                 f"{project_name}/modules/minio/deploy.yaml",
@@ -63,6 +64,9 @@ class ReleasePackageTests(unittest.TestCase):
                 "/worker.env",
                 "/runtime.env",
                 "/postgresql.env",
+                "/mariadb.cnf",
+                "/mariadb-client.cnf",
+                "/bootstrap.sql",
                 "/minio.env",
             ):
                 self.assertFalse(
