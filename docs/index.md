@@ -22,6 +22,7 @@
 | --- | --- |
 | [PostgreSQL](components/postgresql/postgresql.md) | 数据目录权限、主版本边界 |
 | [MariaDB](components/mariadb/mariadb.md) | 原生依赖、安全初始化、数据版本边界 |
+| [MySQL](components/mysql/mysql.md) | aarch64 无 root 脚本部署、端口与 mysqlx 边界 |
 | [Redis](components/redis/redis.md) | 队列持久化和内存策略 |
 | [ClickHouse](components/clickhouse/clickhouse.md) | SQL 用户存储和应用授权 |
 | [MinIO](components/minio/minio.md) | 原生二进制、应用资源归属 |

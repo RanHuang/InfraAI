@@ -18,7 +18,7 @@ from pathlib import Path
 VALUE_PATTERN = re.compile(r"^[0-9A-Za-z_.:@/-]{1,512}$")
 TOKEN_FIELDS = {
     "POSTGRES_ADMIN_PASSWORD",
-    "MARIADB_ROOT_PASSWORD",
+    "DATABASE_ROOT_PASSWORD",
     "REDIS_PASSWORD",
     "CLICKHOUSE_ADMIN_PASSWORD",
     "MINIO_ROOT_PASSWORD",
@@ -56,9 +56,9 @@ PROFILES = {
         "POSTGRES_ADMIN_USER",
         "POSTGRES_ADMIN_PASSWORD",
     ),
-    "mariadb": (
-        "MARIADB_ROOT_USER",
-        "MARIADB_ROOT_PASSWORD",
+    "database": (
+        "DATABASE_ROOT_USER",
+        "DATABASE_ROOT_PASSWORD",
     ),
     "redis": (
         "REDIS_PASSWORD",
@@ -92,10 +92,10 @@ def new_values(profile):
             "POSTGRES_ADMIN_USER": "postgres",
             "POSTGRES_ADMIN_PASSWORD": token(),
         }
-    if profile == "mariadb":
+    if profile == "database":
         return {
-            "MARIADB_ROOT_USER": "root",
-            "MARIADB_ROOT_PASSWORD": token(),
+            "DATABASE_ROOT_USER": "root",
+            "DATABASE_ROOT_PASSWORD": token(),
         }
     if profile == "redis":
         return {"REDIS_PASSWORD": token()}
