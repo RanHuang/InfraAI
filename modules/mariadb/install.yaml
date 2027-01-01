@@ -89,7 +89,7 @@
           - "{{ mariadb_config_dir }}/generate_secrets.py"
           - "{{ mariadb_secrets_file }}"
           - --profile
-          - mariadb
+          - database
         creates: "{{ mariadb_secrets_file }}"
       no_log: true
 
@@ -100,7 +100,7 @@
           - "{{ mariadb_config_dir }}/generate_secrets.py"
           - "{{ mariadb_secrets_file }}"
           - --profile
-          - mariadb
+          - database
           - --validate
       changed_when: false
       no_log: true
@@ -128,7 +128,7 @@
           - "{{ mariadb_secrets_file }}"
           - --output
           - "{{ mariadb_client_file }}"
-          - __TARGET_MARIADB_ROOT_PASSWORD__=@MARIADB_ROOT_PASSWORD
+          - __TARGET_MARIADB_ROOT_PASSWORD__=@DATABASE_ROOT_PASSWORD
       register: mariadb_client_render
       changed_when: "'\"changed\": true' in mariadb_client_render.stdout"
       no_log: true
@@ -144,8 +144,8 @@
           - "{{ mariadb_connection_file }}"
           - MARIADB_HOST=127.0.0.1
           - "MARIADB_PORT={{ mariadb_port }}"
-          - MARIADB_ROOT_USER=@MARIADB_ROOT_USER
-          - MARIADB_ROOT_PASSWORD=@MARIADB_ROOT_PASSWORD
+          - MARIADB_ROOT_USER=@DATABASE_ROOT_USER
+          - MARIADB_ROOT_PASSWORD=@DATABASE_ROOT_PASSWORD
           - "MARIADB_ADMIN_DATABASE={{ mariadb_admin_database }}"
           - "MARIADB_SOCKET={{ mariadb_socket }}"
       register: mariadb_connection_render
@@ -267,7 +267,7 @@
           - "{{ mariadb_secrets_file }}"
           - --output
           - "{{ mariadb_bootstrap_sql }}"
-          - __TARGET_MARIADB_ROOT_PASSWORD__=@MARIADB_ROOT_PASSWORD
+          - __TARGET_MARIADB_ROOT_PASSWORD__=@DATABASE_ROOT_PASSWORD
       register: mariadb_bootstrap_render
       changed_when: "'\"changed\": true' in mariadb_bootstrap_render.stdout"
       no_log: true

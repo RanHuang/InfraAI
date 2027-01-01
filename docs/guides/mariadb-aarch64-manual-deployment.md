@@ -36,7 +36,7 @@ RPM 前缀中 `mariadbd` 在 `usr/sbin`，`mariadb-install-db` 在 `usr/bin`，�
    核对 `<home>/usr/sbin/mariadbd --no-defaults --version` 与 `ldd` 无缺失。
 2. 复制 [generate_secrets.py](../../utils/target/generate_secrets.py) 与
    [render_file.py](../../utils/target/render_file.py) 到配置目录；生成 `secrets.env`
-   （`--profile mariadb`），渲染 `mariadb-client.cnf`、`connection.env`，写 `data-version`。
+   （`--profile database`），渲染 `mariadb-client.cnf`、`connection.env`，写 `data-version`。
 3. 配置沿用 [mariadb.cnf.j2](../../modules/mariadb/template/mariadb.cnf.j2) 的项，路径按
    RPM 前缀调整：`basedir=<home>/usr`、`plugin_dir=<home>/usr/lib64/mysql/plugin`。
    引导阶段加 `skip-networking`，稳定配置去掉。
