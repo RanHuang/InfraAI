@@ -11,6 +11,7 @@
 | 准备离线物料、检查发布包 | [离线制包](guides/offline-packaging.md) |
 | 配置测试环境、验证重部署和 trace | [测试指南](guides/test-environment.md) |
 | 在其他 CPU 节点部署 Open WebUI + OpenRouter | [Open WebUI 部署指南](guides/openwebui-deployment.md) |
+| 在无 root 的 aarch64 节点手动部署 MariaDB | [MariaDB aarch64 手动部署](guides/mariadb-aarch64-manual-deployment.md) |
 | SSH 访问、配置、重建与备份 Open WebUI | [Open WebUI 使用说明](guides/openwebui-usage.md) |
 | 审核、取舍和清理文档与测试 | [文档与测试维护](guides/documentation-maintenance.md) |
 | 新增组件知识卡 | [最小模板](_template/component.md) |

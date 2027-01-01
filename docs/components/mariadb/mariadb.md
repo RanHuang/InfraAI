@@ -9,6 +9,9 @@
 
 - 使用官方 Linux x86_64 原生归档和 systemd，不依赖 Docker 或 Registry。目标须满足官方
   systemd bintar 的 glibc 要求；CentOS 7 不在支持范围。
+- 官方 10.11 系列没有 aarch64 bintar，本模块 pre_check 也只接受 x86_64；aarch64 或只有
+  普通账号（无 sudo）的节点不走本模块，改用手动前缀解包 + `systemd --user`，见
+  [aarch64 手动部署](../../guides/mariadb-aarch64-manual-deployment.md)。
 - 预检验证归档摘要和路径安全，安装后、数据初始化前检查动态库及程序版本。缺失依赖须
   使用目标发行版的软件包解决，不能替换系统 glibc 或链接不同 SONAME 的库绕过。
 - 初始化仅在空数据目录执行，先通过私有 Unix socket 引导并禁止网络，再设置 root 密码、
