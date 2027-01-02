@@ -1,0 +1,100 @@
+- name: Verify the generic MySQL service
+  hosts: mysql
+  gather_facts: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require the MySQL unit to be active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ mysql_unit }}"]
+      register: mysql_active
+      retries: 20
+      delay: 3
+      until: mysql_active.stdout == 'active'
+      changed_when: false
+
+    - name: Require the MySQL unit to be enabled
+      ansible.builtin.command:
+        argv: [systemctl, is-enabled, "{{ mysql_unit }}"]
+      register: mysql_enabled
+      changed_when: false
+
+    - name: Require MySQL to accept authenticated TCP connections
+      ansible.builtin.command:
+        argv:
+          - "{{ mysql_home }}/bin/mysqladmin"
+          - "--defaults-extra-file={{ mysql_client_file }}"
+          - --host=127.0.0.1
+          - "--port={{ mysql_port }}"
+          - --protocol=TCP
+          - ping
+      register: mysql_ready
+      retries: 20
+      delay: 3
+      until: mysql_ready.rc == 0
+      changed_when: false
+      no_log: true
+
+    - name: Verify the MySQL version, listen address and authenticated query
+      ansible.builtin.command:
+        argv:
+          - "{{ mysql_home }}/bin/mysql"
+          - "--defaults-extra-file={{ mysql_client_file }}"
+          - --host=127.0.0.1
+          - "--port={{ mysql_port }}"
+          - --protocol=TCP
+          - --batch
+          - --skip-column-names
+          - --execute
+          - >-
+            SELECT IF(VERSION() LIKE '{{ mysql_version }}%', 1, 0), 1,
+            IF(@@bind_address = '{{ mysql_bind_address }}', 1, 0), @@port
+      register: mysql_query
+      changed_when: false
+      no_log: true
+
+    - name: Require the expected MySQL version, listen address and query result
+      ansible.builtin.assert:
+        that:
+          - mysql_query.stdout.split() == ['1', '1', '1', mysql_port | string]
+        fail_msg: mysql_version_bind_or_query_failed
+        quiet: true
+
+    - name: Count MySQL root accounts with non-localhost sources
+      ansible.builtin.command:
+        argv:
+          - "{{ mysql_home }}/bin/mysql"
+          - "--defaults-extra-file={{ mysql_client_file }}"
+          - --host=127.0.0.1
+          - "--port={{ mysql_port }}"
+          - --protocol=TCP
+          - --batch
+          - --skip-column-names
+          - --execute
+          - >-
+            SELECT COUNT(*) FROM mysql.user
+            WHERE User='{{ mysql_root_user }}' AND Host <> 'localhost'
+      register: mysql_remote_root
+      changed_when: false
+      no_log: true
+
+    - name: Require MySQL root to remain localhost-only
+      ansible.builtin.assert:
+        that:
+          - mysql_remote_root.stdout | trim == '0'
+        fail_msg: MySQL root account must stay localhost-only
+        quiet: true
+
+    - name: Inspect TCP listeners
+      ansible.builtin.command:
+        argv: [ss, -lnt]
+      register: mysql_listeners
+      changed_when: false
+
+    - name: Require the MySQL port and reject the X Plugin port
+      ansible.builtin.assert:
+        that:
+          - mysql_listeners.stdout is regex(':' ~ mysql_port ~ '\\s')
+          - not (mysql_listeners.stdout is regex(':33060\\s'))
+        fail_msg: mysql_listener_check_failed
+        quiet: true

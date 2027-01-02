@@ -1,0 +1,433 @@
+- name: Install the generic MySQL native service
+  hosts: mysql
+  gather_facts: true
+  vars_files:
+    - vars.yaml
+  handlers:
+    - name: Restart MySQL service
+      ansible.builtin.systemd_service:
+        name: "{{ mysql_unit }}"
+        state: restarted
+        daemon_reload: true
+      become: true
+
+  tasks:
+    - name: Create MySQL state directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ mysql_config_dir }}", mode: "0700" }
+        - { path: "{{ mysql_data_dir }}", mode: "0700" }
+        - { path: "{{ mysql_runtime_dir }}", mode: "0700" }
+      become: true
+
+    - name: Check the installed MySQL server binary
+      ansible.builtin.stat:
+        path: "{{ mysql_deploy_dir }}/bin/mysqld"
+      register: mysql_binary
+
+    - name: Install the MySQL native binaries
+      ansible.builtin.unarchive:
+        src: "{{ download_dir }}/{{ mysql_pkg }}"
+        dest: "{{ base_deploy_dir }}"
+        remote_src: false
+        owner: root
+        group: root
+      when: not mysql_binary.stat.exists
+      become: true
+
+    - name: Point the stable MySQL home at the installed version
+      ansible.builtin.file:
+        src: "{{ mysql_deploy_dir }}"
+        dest: "{{ mysql_home }}"
+        state: link
+        force: true
+      become: true
+      notify: Restart MySQL service
+
+    - name: Inspect MySQL shared library resolution
+      ansible.builtin.command:
+        argv: [ldd, "{{ item }}"]
+      loop:
+        - "{{ mysql_home }}/bin/mysqld"
+        - "{{ mysql_home }}/bin/mysql"
+      register: mysql_ldd
+      changed_when: false
+      failed_when: false
+
+    - name: Detect a missing libaio soname
+      ansible.builtin.set_fact:
+        mysql_libaio_missing: >-
+          {{ 'libaio.so.1 => not found' in
+             (mysql_ldd.results | map(attribute='stdout') | join(' ')) }}
+
+    - name: Install libaio from the system repository
+      ansible.builtin.package:
+        name: "{{ mysql_libaio_system_package }}"
+        state: present
+      become: true
+      failed_when: false
+      when: mysql_libaio_missing | bool
+
+    - name: Inspect MySQL libraries after repository installation
+      ansible.builtin.command:
+        argv: [ldd, "{{ item }}"]
+      loop:
+        - "{{ mysql_home }}/bin/mysqld"
+        - "{{ mysql_home }}/bin/mysql"
+      register: mysql_ldd_after_repo
+      changed_when: false
+      failed_when: false
+
+    - name: Detect a remaining libaio soname gap
+      ansible.builtin.set_fact:
+        mysql_libaio_missing_after_repo: >-
+          {{ 'libaio.so.1 => not found' in
+             (mysql_ldd_after_repo.results | map(attribute='stdout') | join(' ')) }}
+
+    - name: Inspect the libaio time64 compatibility library
+      ansible.builtin.stat:
+        path: "{{ mysql_libaio_compat_source }}"
+      register: mysql_libaio_t64
+      when:
+        - mysql_libaio_missing_after_repo | bool
+        - ansible_os_family == 'Debian'
+
+    - name: Create the libaio.so.1 compatibility link
+      ansible.builtin.file:
+        src: libaio.so.1t64
+        dest: "{{ mysql_libaio_compat_link }}"
+        state: link
+      become: true
+      when:
+        - mysql_libaio_missing_after_repo | bool
+        - ansible_os_family == 'Debian'
+        - mysql_libaio_t64.stat.exists | default(false)
+
+    - name: Stage the offline libaio compatibility package
+      ansible.builtin.copy:
+        src: "{{ download_dir }}/{{ mysql_libaio_compat_pkg }}"
+        dest: "{{ mysql_runtime_dir }}/{{ mysql_libaio_compat_pkg }}"
+        mode: "0644"
+      when:
+        - mysql_libaio_missing_after_repo | bool
+        - ansible_os_family == 'Debian'
+        - not (mysql_libaio_t64.stat.exists | default(false))
+
+    - name: Install the offline libaio compatibility package
+      ansible.builtin.script: >-
+        {{ playbook_dir }}/install_libaio_offline.sh
+        {{ mysql_runtime_dir }}/{{ mysql_libaio_compat_pkg }}
+        {{ mysql_libaio_compat_sha256 }}
+      become: true
+      when:
+        - mysql_libaio_missing_after_repo | bool
+        - ansible_os_family == 'Debian'
+        - not (mysql_libaio_t64.stat.exists | default(false))
+
+    - name: Verify MySQL shared library resolution
+      ansible.builtin.command:
+        argv: [ldd, "{{ item }}"]
+      loop:
+        - "{{ mysql_home }}/bin/mysqld"
+        - "{{ mysql_home }}/bin/mysql"
+      register: mysql_verified_ldd
+      changed_when: false
+      failed_when: >-
+        mysql_verified_ldd.rc != 0
+        or 'not found' in (mysql_verified_ldd.stdout + mysql_verified_ldd.stderr)
+
+    - name: Verify the installed MySQL programs
+      ansible.builtin.command:
+        argv: "{{ item }}"
+      loop:
+        - ["{{ mysql_home }}/bin/mysqld", --no-defaults, --version]
+        - ["{{ mysql_home }}/bin/mysql", --no-defaults, --version]
+      register: mysql_program_version
+      changed_when: false
+      failed_when: mysql_program_version.rc != 0 or mysql_version not in mysql_program_version.stdout
+
+    - name: Install target-side helpers
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../utils/target/{{ item }}"
+        dest: "{{ mysql_config_dir }}/{{ item }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0700"
+      loop:
+        - generate_secrets.py
+        - render_file.py
+
+    - name: Generate MySQL secrets on first deployment
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ mysql_config_dir }}/generate_secrets.py"
+          - "{{ mysql_secrets_file }}"
+          - --profile
+          - database
+        creates: "{{ mysql_secrets_file }}"
+      no_log: true
+
+    - name: Validate the MySQL secrets file
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ mysql_config_dir }}/generate_secrets.py"
+          - "{{ mysql_secrets_file }}"
+          - --profile
+          - database
+          - --validate
+      changed_when: false
+      no_log: true
+
+    - name: Render the MySQL client configuration template
+      ansible.builtin.template:
+        src: template/client.cnf.j2
+        dest: "{{ mysql_client_template }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      vars:
+        root_user: "{{ mysql_root_user }}"
+
+    - name: Render the private MySQL client configuration
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ mysql_config_dir }}/render_file.py"
+          - --mode
+          - template
+          - --template
+          - "{{ mysql_client_template }}"
+          - --secrets
+          - "{{ mysql_secrets_file }}"
+          - --output
+          - "{{ mysql_client_file }}"
+          - __TARGET_DATABASE_ROOT_PASSWORD__=@DATABASE_ROOT_PASSWORD
+      register: mysql_client_render
+      changed_when: "'\"changed\": true' in mysql_client_render.stdout"
+      no_log: true
+
+    - name: Render the MySQL connection contract
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ mysql_config_dir }}/render_file.py"
+          - --secrets
+          - "{{ mysql_secrets_file }}"
+          - --output
+          - "{{ mysql_connection_file }}"
+          - MYSQL_HOST=127.0.0.1
+          - "MYSQL_PORT={{ mysql_port }}"
+          - MYSQL_ROOT_USER=@DATABASE_ROOT_USER
+          - MYSQL_ROOT_PASSWORD=@DATABASE_ROOT_PASSWORD
+          - "MYSQL_ADMIN_DATABASE={{ mysql_admin_database }}"
+          - "MYSQL_SOCKET={{ mysql_socket }}"
+      register: mysql_connection_render
+      changed_when: "'\"changed\": true' in mysql_connection_render.stdout"
+      no_log: true
+
+    - name: Inspect the MySQL system tables
+      ansible.builtin.stat:
+        path: "{{ mysql_data_dir }}/mysql"
+      register: mysql_system_tables
+
+    - name: Inspect the MySQL initialization marker
+      ansible.builtin.stat:
+        path: "{{ mysql_initialized_file }}"
+      register: mysql_initialized_state
+
+    - name: Inspect the MySQL data version marker
+      ansible.builtin.stat:
+        path: "{{ mysql_data_version_file }}"
+      register: mysql_data_version_state
+
+    - name: Determine whether MySQL bootstrap is required
+      ansible.builtin.set_fact:
+        mysql_bootstrap_required: "{{ not mysql_initialized_state.stat.exists }}"
+
+    - name: Record the MySQL data version before initialization
+      ansible.builtin.copy:
+        content: "{{ mysql_version }}\n"
+        dest: "{{ mysql_data_version_file }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      when: not mysql_data_version_state.stat.exists
+
+    - name: Render the MySQL bootstrap or stable configuration
+      ansible.builtin.template:
+        src: template/my.cnf.j2
+        dest: "{{ mysql_config_file }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      vars:
+        home: "{{ mysql_home }}"
+        data_dir: "{{ mysql_data_dir }}"
+        socket: "{{ mysql_socket }}"
+        pid_file: "{{ mysql_pid_file }}"
+        port: "{{ mysql_port }}"
+        bind_address: "{{ mysql_bind_address }}"
+        buffer_pool_size: "{{ mysql_buffer_pool_size }}"
+        skip_networking: "{{ mysql_bootstrap_required }}"
+      notify: Restart MySQL service
+
+    - name: Render the MySQL systemd unit
+      ansible.builtin.template:
+        src: template/mysqld.service.j2
+        dest: "/etc/systemd/system/{{ mysql_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      vars:
+        home: "{{ mysql_home }}"
+        config_file: "{{ mysql_config_file }}"
+        runtime_user: "{{ ansible_user }}"
+      become: true
+      notify: Restart MySQL service
+
+    - name: Initialize the MySQL system tables
+      ansible.builtin.command:
+        argv:
+          - "{{ mysql_home }}/bin/mysqld"
+          - "--defaults-file={{ mysql_config_file }}"
+          - --initialize-insecure
+      when: not mysql_system_tables.stat.exists
+
+    - name: Apply the bootstrap configuration
+      ansible.builtin.meta: flush_handlers
+
+    - name: Start MySQL
+      ansible.builtin.systemd_service:
+        name: "{{ mysql_unit }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      become: true
+
+    - name: Wait for the private MySQL bootstrap socket
+      ansible.builtin.command:
+        argv:
+          - "{{ mysql_home }}/bin/mysqladmin"
+          - --no-defaults
+          - --protocol=SOCKET
+          - "--socket={{ mysql_socket }}"
+          - -u
+          - "{{ mysql_root_user }}"
+          - ping
+      register: mysql_socket_ready
+      retries: 60
+      delay: 2
+      until: mysql_socket_ready.rc == 0
+      changed_when: false
+      when: mysql_bootstrap_required
+
+    - name: Render the MySQL bootstrap SQL template
+      ansible.builtin.template:
+        src: template/bootstrap.sql.j2
+        dest: "{{ mysql_bootstrap_template }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      vars:
+        root_user: "{{ mysql_root_user }}"
+      when: mysql_bootstrap_required
+
+    - name: Render the private MySQL bootstrap SQL
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ mysql_config_dir }}/render_file.py"
+          - --mode
+          - template
+          - --template
+          - "{{ mysql_bootstrap_template }}"
+          - --secrets
+          - "{{ mysql_secrets_file }}"
+          - --output
+          - "{{ mysql_bootstrap_sql }}"
+          - __TARGET_DATABASE_ROOT_PASSWORD__=@DATABASE_ROOT_PASSWORD
+      register: mysql_bootstrap_render
+      changed_when: "'\"changed\": true' in mysql_bootstrap_render.stdout"
+      no_log: true
+      when: mysql_bootstrap_required
+
+    - name: Secure the MySQL bootstrap account
+      ansible.builtin.shell: |
+        set -eu
+        "{{ mysql_home }}/bin/mysql" \
+          --no-defaults \
+          --protocol=SOCKET \
+          --socket="{{ mysql_socket }}" \
+          -u "{{ mysql_root_user }}" \
+          --database=mysql < "{{ mysql_bootstrap_sql }}"
+      changed_when: false
+      no_log: true
+      when: mysql_bootstrap_required
+
+    - name: Record completed MySQL initialization
+      ansible.builtin.copy:
+        content: "{{ mysql_version }}\n"
+        dest: "{{ mysql_initialized_file }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      register: mysql_initialized_mark
+      when: mysql_bootstrap_required
+
+    - name: Remove MySQL bootstrap SQL files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ mysql_bootstrap_template }}"
+        - "{{ mysql_bootstrap_sql }}"
+      when: mysql_bootstrap_required
+
+    - name: Mark MySQL bootstrap as complete
+      ansible.builtin.set_fact:
+        mysql_bootstrap_required: false
+      when: mysql_initialized_mark.changed | default(false)
+
+    - name: Enable the stable MySQL network configuration
+      ansible.builtin.template:
+        src: template/my.cnf.j2
+        dest: "{{ mysql_config_file }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      vars:
+        home: "{{ mysql_home }}"
+        data_dir: "{{ mysql_data_dir }}"
+        socket: "{{ mysql_socket }}"
+        pid_file: "{{ mysql_pid_file }}"
+        port: "{{ mysql_port }}"
+        bind_address: "{{ mysql_bind_address }}"
+        buffer_pool_size: "{{ mysql_buffer_pool_size }}"
+        skip_networking: "{{ mysql_bootstrap_required }}"
+      notify: Restart MySQL service
+
+    - name: Apply the stable MySQL configuration
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for authenticated MySQL TCP connections
+      ansible.builtin.command:
+        argv:
+          - "{{ mysql_home }}/bin/mysqladmin"
+          - "--defaults-extra-file={{ mysql_client_file }}"
+          - --host=127.0.0.1
+          - "--port={{ mysql_port }}"
+          - --protocol=TCP
+          - ping
+      register: mysql_tcp_ready
+      retries: 60
+      delay: 2
+      until: mysql_tcp_ready.rc == 0
+      changed_when: false
+      no_log: true

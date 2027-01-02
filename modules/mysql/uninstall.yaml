@@ -1,0 +1,39 @@
+- name: Remove the MySQL unit without touching persistent data
+  hosts: mysql
+  become: true
+  gather_facts: false
+  vars:
+    mysql_enable_uninstall: false
+  vars_files:
+    - vars.yaml
+  tasks:
+    - name: Require explicit uninstall enablement
+      ansible.builtin.meta: end_play
+      when: not mysql_enable_uninstall
+
+    - name: Stop and disable the MySQL unit
+      ansible.builtin.systemd_service:
+        name: "{{ mysql_unit }}"
+        enabled: false
+        state: stopped
+
+    - name: Remove the MySQL unit file
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ mysql_unit }}"
+        state: absent
+
+    - name: Inspect the stable MySQL home
+      ansible.builtin.stat:
+        path: "{{ mysql_home }}"
+        follow: false
+      register: mysql_home_state
+
+    - name: Remove only the stable MySQL symbolic link
+      ansible.builtin.file:
+        path: "{{ mysql_home }}"
+        state: absent
+      when: mysql_home_state.stat.islnk | default(false)
+
+    - name: Reload systemd after removing the unit
+      ansible.builtin.systemd_service:
+        daemon_reload: true

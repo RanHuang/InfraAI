@@ -1,0 +1,11 @@
+- name: Download the pinned MySQL native archive
+  import_playbook: download.yaml
+
+- name: Validate the MySQL target
+  import_playbook: pre_check.yaml
+
+- name: Install MySQL
+  import_playbook: install.yaml
+
+- name: Verify MySQL
+  import_playbook: post_check.yaml
