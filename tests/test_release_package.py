@@ -45,6 +45,9 @@ class ReleasePackageTests(unittest.TestCase):
                 f"{project_name}/config/configure.py",
                 f"{project_name}/modules/postgresql/deploy.yaml",
                 f"{project_name}/modules/mariadb/deploy.yaml",
+                f"{project_name}/modules/mysql/deploy.yaml",
+                f"{project_name}/modules/mysql/bootstrap.yaml",
+                f"{project_name}/modules/mysql/check_instance.py",
                 f"{project_name}/modules/redis/deploy.yaml",
                 f"{project_name}/modules/clickhouse/deploy.yaml",
                 f"{project_name}/modules/minio/deploy.yaml",
@@ -66,6 +69,7 @@ class ReleasePackageTests(unittest.TestCase):
                 "/postgresql.env",
                 "/mariadb.cnf",
                 "/mariadb-client.cnf",
+                "/mysql-client.cnf",
                 "/bootstrap.sql",
                 "/minio.env",
             ):

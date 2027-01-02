@@ -1,61 +1,37 @@
-- name: Reject an empty MySQL inventory
+- name: Require exactly one MySQL target
   hosts: localhost
   connection: local
   gather_facts: false
   tags: [download]
-  vars_files:
-    - vars.yaml
   tasks:
-    - name: Require exactly one MySQL node
-      ansible.builtin.assert:
-        that:
-          - groups.get('mysql', []) | length == 1
+    - ansible.builtin.assert:
+        that: groups.get('mysql', []) | length == 1
         fail_msg: MySQL requires exactly one configured node
-        quiet: true
 
-- name: Download the MySQL archive for the target architecture
+- name: Download artifacts for the target architecture
   hosts: mysql
   gather_facts: true
   tags: [download]
-  vars_files:
-    - vars.yaml
+  vars_files: [vars.yaml]
   tasks:
-    - name: Validate the target platform
+    - name: Require a supported target
       ansible.builtin.assert:
-        that:
-          - ansible_system == 'Linux'
-          - ansible_architecture in mysql_archives
-        fail_msg: MySQL supports Linux x86_64 and aarch64
-        quiet: true
+        that: ansible_system == 'Linux' and ansible_architecture in mysql_archives
 
-    - name: Create artifact directory
-      ansible.builtin.file:
-        path: "{{ download_dir }}"
-        state: directory
-        mode: "0755"
+    - name: Store verified archives on the controller
       delegate_to: localhost
       become: false
-      run_once: true
+      block:
+        - ansible.builtin.file:
+            path: "{{ download_dir }}"
+            state: directory
+            mode: "0755"
 
-    - name: Download and verify the MySQL native archive
-      ansible.builtin.get_url:
-        url: "{{ download_url }}/{{ mysql_pkg }}"
-        dest: "{{ download_dir }}/{{ mysql_pkg }}"
-        checksum: "sha256:{{ mysql_sha256 }}"
-        validate_certs: true
-        mode: "0644"
-      delegate_to: localhost
-      become: false
-      run_once: true
-
-    - name: Download and verify the libaio compatibility package
-      ansible.builtin.get_url:
-        url: "{{ mysql_libaio_compat_url }}"
-        dest: "{{ download_dir }}/{{ mysql_libaio_compat_pkg }}"
-        checksum: "sha256:{{ mysql_libaio_compat_sha256 }}"
-        validate_certs: true
-        mode: "0644"
-      delegate_to: localhost
-      become: false
-      run_once: true
-      when: ansible_os_family == 'Debian'
+        - ansible.builtin.get_url:
+            url: "{{ item.url }}"
+            dest: "{{ download_dir }}/{{ item.pkg }}"
+            checksum: "sha256:{{ item.sha256 }}"
+            mode: "0644"
+          loop: "{{ mysql_artifacts }}"
+          loop_control:
+            label: "{{ item.pkg }}"

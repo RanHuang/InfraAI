@@ -30,14 +30,17 @@ mysql_libaio_compat:
 mysql_libaio_compat_dir: "/usr/lib/{{ mysql_libaio_compat[ansible_architecture].multiarch }}"
 mysql_libaio_compat_source: "{{ mysql_libaio_compat_dir }}/libaio.so.1t64"
 mysql_libaio_compat_link: "{{ mysql_libaio_compat_dir }}/libaio.so.1"
-mysql_libaio_compat_pkg: "{{ mysql_libaio_compat[ansible_architecture].pkg }}"
-mysql_libaio_compat_sha256: "{{ mysql_libaio_compat[ansible_architecture].sha256 }}"
-mysql_libaio_compat_url: "{{ mysql_libaio_compat[ansible_architecture].url }}"
+mysql_artifacts: >-
+  {{ [{'pkg': mysql_pkg, 'sha256': mysql_sha256, 'url': (download_url | default('')) ~ '/' ~ mysql_pkg}]
+     + ([mysql_libaio_compat[ansible_architecture]] if ansible_os_family == 'Debian' else []) }}
+mysql_instance_args: >-
+  {{ mysql_unit | quote }} {{ mysql_home | quote }} {{ mysql_config_file | quote }} {{ mysql_port | quote }}
 mysql_port: 3406
 mysql_bind_address: 0.0.0.0
 mysql_root_user: root
 mysql_admin_database: mysql
 mysql_buffer_pool_size: 3G
+mysql_slow_query_log: false
 
 mysql_home: "{{ base_deploy_dir }}/mysql"
 mysql_deploy_dir: "{{ base_deploy_dir }}/{{ mysql_pkg | regex_replace('\\.tar\\.xz$', '') }}"

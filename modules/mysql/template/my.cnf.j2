@@ -1,13 +1,18 @@
 [mysqld]
-basedir={{ home }}
-datadir={{ data_dir }}
-plugin_dir={{ home }}/lib/plugin
-socket={{ socket }}
-pid-file={{ pid_file }}
-port={{ port }}
-bind-address={{ bind_address }}
+basedir={{ mysql_home }}
+datadir={{ mysql_data_dir }}
+plugin_dir={{ mysql_home }}/lib/plugin
+socket={{ mysql_socket }}
+pid-file={{ mysql_pid_file }}
+port={{ mysql_port }}
+bind-address={{ mysql_bind_address }}
 mysqlx=0
-innodb_buffer_pool_size={{ buffer_pool_size }}
-{% if skip_networking | bool %}
+character-set-server=utf8mb4
+innodb_buffer_pool_size={{ mysql_buffer_pool_size }}
+{% if mysql_slow_query_log | bool %}
+slow-query-log=1
+slow-query-log-file={{ mysql_data_dir }}/slow-query.log
+{% endif %}
+{% if skip_networking | default(false) | bool %}
 skip-networking
 {% endif %}
