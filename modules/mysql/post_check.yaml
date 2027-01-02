@@ -1,45 +1,23 @@
-- name: Verify the generic MySQL service
+- name: Verify the MySQL service and local administrator
   hosts: mysql
   gather_facts: false
-  vars_files:
-    - vars.yaml
+  vars_files: [vars.yaml]
   tasks:
-    - name: Require the MySQL unit to be active
+    - name: Require an active and enabled unit
       ansible.builtin.command:
-        argv: [systemctl, is-active, "{{ mysql_unit }}"]
-      register: mysql_active
+        argv: [systemctl, "{{ item }}", "{{ mysql_unit }}"]
+      loop: [is-active, is-enabled]
+      register: mysql_unit_status
+      until: mysql_unit_status.rc == 0
       retries: 20
       delay: 3
-      until: mysql_active.stdout == 'active'
       changed_when: false
 
-    - name: Require the MySQL unit to be enabled
-      ansible.builtin.command:
-        argv: [systemctl, is-enabled, "{{ mysql_unit }}"]
-      register: mysql_enabled
-      changed_when: false
-
-    - name: Require MySQL to accept authenticated TCP connections
-      ansible.builtin.command:
-        argv:
-          - "{{ mysql_home }}/bin/mysqladmin"
-          - "--defaults-extra-file={{ mysql_client_file }}"
-          - --host=127.0.0.1
-          - "--port={{ mysql_port }}"
-          - --protocol=TCP
-          - ping
-      register: mysql_ready
-      retries: 20
-      delay: 3
-      until: mysql_ready.rc == 0
-      changed_when: false
-      no_log: true
-
-    - name: Verify the MySQL version, listen address and authenticated query
+    - name: Wait for authenticated TCP and query instance settings
       ansible.builtin.command:
         argv:
           - "{{ mysql_home }}/bin/mysql"
-          - "--defaults-extra-file={{ mysql_client_file }}"
+          - "--defaults-file={{ mysql_client_file }}"
           - --host=127.0.0.1
           - "--port={{ mysql_port }}"
           - --protocol=TCP
@@ -47,54 +25,29 @@
           - --skip-column-names
           - --execute
           - >-
-            SELECT IF(VERSION() LIKE '{{ mysql_version }}%', 1, 0), 1,
-            IF(@@bind_address = '{{ mysql_bind_address }}', 1, 0), @@port
-      register: mysql_query
-      changed_when: false
-      no_log: true
-
-    - name: Require the expected MySQL version, listen address and query result
-      ansible.builtin.assert:
-        that:
-          - mysql_query.stdout.split() == ['1', '1', '1', mysql_port | string]
-        fail_msg: mysql_version_bind_or_query_failed
-        quiet: true
-
-    - name: Count MySQL root accounts with non-localhost sources
-      ansible.builtin.command:
-        argv:
-          - "{{ mysql_home }}/bin/mysql"
-          - "--defaults-extra-file={{ mysql_client_file }}"
-          - --host=127.0.0.1
-          - "--port={{ mysql_port }}"
-          - --protocol=TCP
-          - --batch
-          - --skip-column-names
-          - --execute
-          - >-
-            SELECT COUNT(*) FROM mysql.user
+            SELECT VERSION(), @@bind_address, @@port, COUNT(*) FROM mysql.user
             WHERE User='{{ mysql_root_user }}' AND Host <> 'localhost'
-      register: mysql_remote_root
+      register: mysql_query
+      retries: 60
+      delay: 2
+      until: mysql_query.rc == 0
       changed_when: false
       no_log: true
 
-    - name: Require MySQL root to remain localhost-only
+    - name: Require the expected instance settings and localhost-only root
       ansible.builtin.assert:
         that:
-          - mysql_remote_root.stdout | trim == '0'
-        fail_msg: MySQL root account must stay localhost-only
+          - fields[0].split('-')[0] == mysql_version
+          - fields[1] == mysql_bind_address
+          - fields[2] == mysql_port | string
+          - fields[3] == '0'
+        fail_msg: mysql_version_bind_port_or_root_check_failed
         quiet: true
+      vars:
+        fields: "{{ mysql_query.stdout.split() }}"
 
-    - name: Inspect TCP listeners
-      ansible.builtin.command:
-        argv: [ss, -lnt]
-      register: mysql_listeners
+    - name: Verify the main PID owns the MySQL listener and does not expose X Plugin
+      ansible.builtin.script: check_instance.py verify {{ mysql_instance_args }}
+      args:
+        executable: /usr/bin/python3
       changed_when: false
-
-    - name: Require the MySQL port and reject the X Plugin port
-      ansible.builtin.assert:
-        that:
-          - mysql_listeners.stdout is regex(':' ~ mysql_port ~ '\\s')
-          - not (mysql_listeners.stdout is regex(':33060\\s'))
-        fail_msg: mysql_listener_check_failed
-        quiet: true

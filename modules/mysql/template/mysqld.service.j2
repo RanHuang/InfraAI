@@ -4,9 +4,9 @@ After=network-online.target
 
 [Service]
 Type=simple
-User={{ runtime_user }}
-Group={{ runtime_user }}
-ExecStart={{ home }}/bin/mysqld --defaults-file={{ config_file }}
+User={{ ansible_user }}
+Group={{ ansible_user }}
+ExecStart={{ mysql_home }}/bin/mysqld --defaults-file={{ mysql_config_file }}
 Restart=on-failure
 RestartSec=10
 TimeoutStartSec=300

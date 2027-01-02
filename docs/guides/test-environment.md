@@ -2,7 +2,13 @@
 
 ## 环境
 
-使用可丢弃的 Linux `x86_64` 单节点，具备 systemd、`/usr/bin/python3`、免密 SSH 和 sudo。
+本项目可通过本机 SSH 别名 `tencent` 免密登录 Linux x86_64 测试节点。
+先执行 `ssh -o BatchMode=yes tencent 'id; uname -sm; ls -ld ~/InfraAI /data00'` 核对环境。
+部署包放在登录账号的 `~/InfraAI`，执行前核实 `/data00` 是该账号所有的可写目录。
+节点上可能已有运行中的服务。验证全新安装、故障恢复或卸载时，使用独立的服务名、
+端口、程序目录和数据子目录，避免修改已有实例。
+
+整机安装测试使用可丢弃的 Linux `x86_64` 单节点，具备 systemd、`/usr/bin/python3`、免密 SSH 和 sudo。
 控制端需有 Python 3、Ansible、jq/yq；通过脚本准备时的条件和步骤见 [README](../../README.md)。
 先安装 Docker，再安装依赖它的观测组件。
 

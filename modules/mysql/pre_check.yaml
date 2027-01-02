@@ -1,249 +1,104 @@
-- name: Reject an empty MySQL inventory
+- name: Require exactly one MySQL target even when download is skipped
   hosts: localhost
   connection: local
   gather_facts: false
-  vars_files:
-    - vars.yaml
   tasks:
-    - name: Require exactly one MySQL node
-      ansible.builtin.assert:
-        that:
-          - groups.get('mysql', []) | length == 1
+    - ansible.builtin.assert:
+        that: groups.get('mysql', []) | length == 1
         fail_msg: MySQL requires exactly one configured node
-        quiet: true
 
-- name: Validate the MySQL target and offline archive
+- name: Validate the MySQL target and offline artifacts
   hosts: mysql
   gather_facts: true
-  vars_files:
-    - vars.yaml
+  vars_files: [vars.yaml]
   tasks:
-    - name: Validate target platform and data directories
+    - name: Validate the platform and directories
       ansible.builtin.assert:
         that:
-          - ansible_system == 'Linux'
-          - ansible_architecture in mysql_archives
+          - ansible_system == 'Linux' and ansible_architecture in mysql_archives
           - data_dirs | length > 0
-        fail_msg: MySQL supports Linux x86_64 and aarch64 and requires a data directory
-        quiet: true
+          - 0 < mysql_port | int < 65536 and mysql_port | int != 33060
 
-    - name: Validate the local MySQL archive
+    - name: Inspect the persistent root as the deployment user
       ansible.builtin.stat:
-        path: "{{ download_dir }}/{{ mysql_pkg }}"
-        checksum_algorithm: sha256
-        get_checksum: true
-      delegate_to: localhost
-      become: false
-      register: mysql_local_artifact
+        path: "{{ data_dirs[0] }}"
+      register: mysql_root
 
-    - name: Require a valid offline MySQL archive
+    - name: Require an existing writable data root owned by the deployment user
       ansible.builtin.assert:
         that:
-          - mysql_local_artifact.stat.exists
-          - mysql_local_artifact.stat.checksum == mysql_sha256
-        fail_msg: Missing or invalid MySQL native archive
-        quiet: true
+          - mysql_root.stat.isdir | default(false)
+          - mysql_root.stat.pw_name == ansible_user
+          - mysql_root.stat.writeable and mysql_root.stat.executable
+        fail_msg: mysql_data_root_invalid
 
-    - name: Validate the local libaio compatibility package
+    - name: Check system prerequisites and read glibc version
+      ansible.builtin.shell: |
+        set -eu
+        test -x /usr/bin/python3 && test -d /run/systemd/system || exit 1
+        for tool in tar xz systemctl ldd ss getconf; do
+          command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
+        done
+        getconf GNU_LIBC_VERSION
+      changed_when: false
+      register: mysql_glibc
+
+    - name: Require a compatible glibc version
+      ansible.builtin.assert:
+        that: mysql_glibc.stdout.split()[1] is version(mysql_min_glibc, '>=')
+        fail_msg: "MySQL requires glibc {{ mysql_min_glibc }} or newer"
+
+    - name: Check unit ownership, listeners, data version and initialization state
+      ansible.builtin.script: >-
+        check_instance.py inspect {{ mysql_instance_args }}
+        {{ mysql_data_dir | quote }} {{ mysql_config_dir | quote }} {{ mysql_version | quote }}
+      args:
+        executable: /usr/bin/python3
+      changed_when: false
+      register: mysql_inspection
+
+    - name: Verify local artifact checksums
       ansible.builtin.stat:
-        path: "{{ download_dir }}/{{ mysql_libaio_compat_pkg }}"
+        path: "{{ download_dir }}/{{ item.pkg }}"
         checksum_algorithm: sha256
-        get_checksum: true
       delegate_to: localhost
       become: false
-      register: mysql_local_libaio
-      when: ansible_os_family == 'Debian'
+      register: mysql_artifact
+      failed_when: mysql_artifact.stat.checksum | default('') != item.sha256
+      loop: "{{ mysql_artifacts }}"
+      loop_control:
+        label: "{{ item.pkg }}"
 
-    - name: Require a valid offline libaio compatibility package
-      ansible.builtin.assert:
-        that:
-          - mysql_local_libaio.stat.exists
-          - mysql_local_libaio.stat.checksum == mysql_libaio_compat_sha256
-        fail_msg: Missing or invalid libaio compatibility package
-        quiet: true
-      when: ansible_os_family == 'Debian'
+    - name: Determine whether extraction is needed
+      ansible.builtin.stat:
+        path: "{{ mysql_deploy_dir }}/bin/mysqld"
+        get_checksum: false
+      register: mysql_binary
 
-    - name: Reject unsafe MySQL archive paths and links
+    - name: Reject archive entries and links outside the version directory before extraction
+      when: not mysql_binary.stat.exists
       ansible.builtin.command:
         argv:
           - python3
           - -c
           - |
-            import posixpath
+            import posixpath as path
             import sys
             import tarfile
 
+            def check(name):
+                if any(p.split("/", 1)[0] != sys.argv[2] for p in (name, path.normpath(name))):
+                    raise SystemExit("Unsafe MySQL archive path: " + name)
+
             with tarfile.open(sys.argv[1], "r:xz") as archive:
-                for member in archive:
-                    name = posixpath.normpath(member.name)
-                    if name.startswith("/") or name == ".." or name.startswith("../"):
-                        raise SystemExit(3)
-                    if member.name.split("/", 1)[0] != sys.argv[2]:
-                        raise SystemExit(3)
-                    if member.issym() or member.islnk():
-                        if member.linkname.startswith("/"):
-                            raise SystemExit(4)
-                        if member.issym():
-                            target = posixpath.normpath(
-                                posixpath.join(posixpath.dirname(name), member.linkname)
-                            )
-                        else:
-                            target = posixpath.normpath(member.linkname)
-                        if target == ".." or target.startswith("../"):
-                            raise SystemExit(4)
+                for entry in archive:
+                    check(entry.name)
+                    if entry.issym():
+                        check(path.join(path.dirname(entry.name), entry.linkname))
+                    if entry.islnk():
+                        check(entry.linkname)
           - "{{ download_dir }}/{{ mysql_pkg }}"
-          - "{{ mysql_pkg | regex_replace('\\.tar\\.xz$', '') }}"
+          - "{{ mysql_deploy_dir | basename }}"
       delegate_to: localhost
       become: false
       changed_when: false
-
-    - name: Read the target glibc version
-      ansible.builtin.command:
-        argv: [getconf, GNU_LIBC_VERSION]
-      register: mysql_glibc
-      changed_when: false
-      failed_when: false
-
-    - name: Require a compatible glibc version
-      ansible.builtin.assert:
-        that:
-          - mysql_glibc.rc == 0
-          - mysql_glibc.stdout.split()[1] is version(mysql_min_glibc, '>=')
-        fail_msg: "MySQL requires glibc {{ mysql_min_glibc }} or newer"
-        quiet: true
-
-    - name: Verify Python, archive tools and systemd prerequisites
-      ansible.builtin.command:
-        argv: "{{ item }}"
-      loop:
-        - [test, -x, /usr/bin/python3]
-        - [test, -d, /run/systemd/system]
-        - [sh, -c, command -v tar]
-        - [sh, -c, command -v xz]
-        - [sh, -c, command -v systemctl]
-        - [sh, -c, command -v ldd]
-        - [sh, -c, command -v ss]
-      changed_when: false
-      register: mysql_prerequisites
-      failed_when: false
-
-    - name: Require working Python, archive tools and systemd
-      ansible.builtin.assert:
-        that:
-          - mysql_prerequisites.results | rejectattr('rc', 'equalto', 0) | list | length == 0
-        fail_msg: mysql_prerequisites_failed
-        quiet: true
-
-    - name: Inspect the persistent data root
-      ansible.builtin.stat:
-        path: "{{ data_dirs[0] }}"
-      register: mysql_data_root
-
-    - name: Check persistent data root writability
-      ansible.builtin.command:
-        argv: [test, -w, "{{ data_dirs[0] }}"]
-      changed_when: false
-      register: mysql_data_root_writable
-      failed_when: false
-
-    - name: Require a usable persistent data root
-      ansible.builtin.assert:
-        that:
-          - mysql_data_root.stat.exists
-          - mysql_data_root.stat.isdir | default(false)
-          - mysql_data_root.stat.pw_name | default('') == ansible_user
-          - mysql_data_root_writable.rc == 0
-        fail_msg: mysql_data_root_invalid
-        quiet: true
-
-    - name: Check the MySQL port
-      ansible.builtin.command:
-        argv:
-          - /usr/bin/python3
-          - -c
-          - |
-            import socket
-            import sys
-            sock = socket.socket()
-            try:
-                sock.bind(("0.0.0.0", int(sys.argv[1])))
-            except OSError:
-                sys.exit(3)
-            finally:
-                sock.close()
-          - "{{ mysql_port }}"
-      changed_when: false
-      register: mysql_port_check
-      failed_when: false
-
-    - name: Allow the port only when this component already owns the listener
-      ansible.builtin.command:
-        argv: [systemctl, is-active, "{{ mysql_unit }}"]
-      when: mysql_port_check.rc != 0
-      register: mysql_existing_unit
-      changed_when: false
-      failed_when: false
-
-    - name: Reject a port held by another process
-      ansible.builtin.assert:
-        that:
-          - mysql_port_check.rc == 0 or mysql_existing_unit.stdout | default('') == 'active'
-        fail_msg: port_conflict
-        quiet: true
-
-    - name: Inspect the MySQL data directory
-      ansible.builtin.stat:
-        path: "{{ mysql_data_dir }}"
-      register: mysql_data_state
-
-    - name: List existing MySQL data entries
-      ansible.builtin.find:
-        paths: "{{ mysql_data_dir }}"
-        recurse: false
-        hidden: true
-        file_type: any
-      when: mysql_data_state.stat.isdir | default(false)
-      register: mysql_data_entries
-
-    - name: Inspect the MySQL data version marker
-      ansible.builtin.stat:
-        path: "{{ mysql_data_version_file }}"
-      register: mysql_data_version
-
-    - name: Read the MySQL data version marker
-      ansible.builtin.slurp:
-        src: "{{ mysql_data_version_file }}"
-      when: mysql_data_version.stat.exists
-      register: mysql_data_version_content
-
-    - name: Inspect the MySQL initialization marker
-      ansible.builtin.stat:
-        path: "{{ mysql_initialized_file }}"
-      register: mysql_initialized_state
-
-    - name: Reject unmanaged MySQL data
-      ansible.builtin.assert:
-        that:
-          - >-
-            (mysql_data_entries.matched | default(0) | int == 0)
-            or mysql_data_version.stat.exists
-        fail_msg: mysql_unmanaged_data_directory
-        quiet: true
-
-    - name: Reject a missing initialized MySQL data directory
-      ansible.builtin.assert:
-        that:
-          - >-
-            not mysql_initialized_state.stat.exists
-            or (mysql_data_entries.matched | default(0) | int > 0)
-        fail_msg: mysql_initialized_data_missing
-        quiet: true
-
-    - name: Reject an unsupported MySQL data version
-      ansible.builtin.assert:
-        that:
-          - >-
-            mysql_data_version_content.content is not defined
-            or (mysql_data_version_content.content | b64decode | trim == mysql_version)
-        fail_msg: unsupported_mysql_data_version
-        quiet: true

@@ -1,0 +1,91 @@
+- name: Claim the empty directory before initializing
+  ansible.builtin.copy:
+    content: "{{ mysql_version }}\n"
+    dest: "{{ mysql_data_version_file }}"
+    mode: "0600"
+  when: not mysql_state.managed
+
+- name: Restrict bootstrap to the private socket
+  ansible.builtin.template:
+    src: template/my.cnf.j2
+    dest: "{{ mysql_config_file }}"
+    mode: "0600"
+  vars:
+    skip_networking: true
+
+- name: Initialize system tables only on an empty data directory
+  ansible.builtin.command:
+    argv: ["{{ mysql_home }}/bin/mysqld", "--defaults-file={{ mysql_config_file }}", --initialize-insecure]
+  when: mysql_state.initialize
+
+- name: Start the private instance with networking disabled
+  ansible.builtin.systemd_service:
+    name: "{{ mysql_unit }}"
+    state: restarted
+    daemon_reload: true
+  become: true
+
+- name: Secure the account or resume after a successful password change
+  vars:
+    mysql_socket_query:
+      - "{{ mysql_home }}/bin/mysql"
+      - "--defaults-file={{ mysql_client_file }}"
+      - --protocol=SOCKET
+      - --batch
+      - --skip-column-names
+      - --execute
+      - SELECT @@skip_networking
+  block:
+    - name: Wait until MySQL responds to the saved credentials
+      ansible.builtin.command:
+        argv: "{{ mysql_socket_query }}"
+      register: mysql_auth
+      retries: 60
+      delay: 2
+      until: mysql_auth.rc == 0 or 'ERROR 1045' in mysql_auth.stderr
+      failed_when: mysql_auth.rc == 0 and mysql_auth.stdout != '1'
+      changed_when: false
+      no_log: true
+
+    - name: Set the local password only on an unfinished bootstrap
+      when: mysql_auth.rc != 0 and 'ERROR 1045' in mysql_auth.stderr
+      block:
+        - ansible.builtin.template:
+            src: template/bootstrap.sql.j2
+            dest: "{{ mysql_bootstrap_template }}"
+            mode: "0600"
+
+        - name: Render private SQL on the target
+          ansible.builtin.command: >-
+            /usr/bin/python3 {{ (mysql_config_dir ~ '/render_file.py') | quote }}
+            --secrets {{ mysql_secrets_file | quote }} --output {{ mysql_bootstrap_sql | quote }}
+            --mode template --template {{ mysql_bootstrap_template | quote }}
+            __TARGET_DATABASE_ROOT_PASSWORD__=@DATABASE_ROOT_PASSWORD
+          no_log: true
+
+        - name: Use the initial empty password over the socket
+          ansible.builtin.shell: >-
+            {{ (mysql_home ~ '/bin/mysql') | quote }} --no-defaults --protocol=SOCKET
+            --socket={{ mysql_socket | quote }} --user={{ mysql_root_user | quote }}
+            --skip-password < {{ mysql_bootstrap_sql | quote }}
+          no_log: true
+
+    - name: Require authenticated access before enabling TCP
+      ansible.builtin.command:
+        argv: "{{ mysql_socket_query }}"
+      register: mysql_authenticated
+      failed_when: mysql_authenticated.rc != 0 or mysql_authenticated.stdout != '1'
+      changed_when: false
+      no_log: true
+  always:
+    - name: Remove temporary SQL even when authentication fails
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: ["{{ mysql_bootstrap_sql }}", "{{ mysql_bootstrap_template }}"]
+
+- name: Record completed initialization
+  ansible.builtin.copy:
+    content: "{{ mysql_version }}\n"
+    dest: "{{ mysql_initialized_file }}"
+    mode: "0600"
