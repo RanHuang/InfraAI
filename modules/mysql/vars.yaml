@@ -1,19 +1,58 @@
-# Generic single-node MySQL 8 service using the official linux-glibc2.28 native archive.
-# Current scope: linux aarch64 nodes without root (systemd --user); x86_64 to be added later.
+# Generic single-node MySQL 8 service using the official native binary tarball.
 mysql_version: "8.0.46"
-mysql_arch: "aarch64"
-mysql_pkg: mysql-8.0.46-linux-glibc2.28-aarch64.tar.xz
-mysql_sha256: "49cda0de886b021df1c2e3e382164ca3c61e93e7e5c4ee90849e13862e30dd7f"
-mysql_min_glibc: "2.28"
+mysql_archives:
+  x86_64:
+    pkg: mysql-8.0.46-linux-glibc2.28-x86_64.tar.xz
+    sha256: "0fcdb2e88b5bb151118420745070a34621463dd85a50e1eacd7c3aa1b9d1f4a2"
+    min_glibc: "2.28"
+  aarch64:
+    pkg: mysql-8.0.46-linux-glibc2.28-aarch64.tar.xz
+    sha256: "49cda0de886b021df1c2e3e382164ca3c61e93e7e5c4ee90849e13862e30dd7f"
+    min_glibc: "2.28"
+mysql_pkg: "{{ mysql_archives[ansible_architecture].pkg }}"
+mysql_sha256: "{{ mysql_archives[ansible_architecture].sha256 }}"
+mysql_min_glibc: "{{ mysql_archives[ansible_architecture].min_glibc }}"
+mysql_libaio_system_package: >-
+  {{ 'libaio1t64' if ansible_distribution == 'Ubuntu'
+     and ansible_distribution_version is version('24.04', '>=')
+     else ('libaio1' if ansible_os_family == 'Debian' else 'libaio') }}
+mysql_libaio_compat:
+  x86_64:
+    multiarch: x86_64-linux-gnu
+    pkg: libaio1_0.3.112-13build1_amd64.deb
+    sha256: "2dcfe0b49d7cccfbf1bd6a3f627cf44bea9f51fb32f7e0e552a0df75698e0d27"
+    url: https://archive.ubuntu.com/ubuntu/pool/main/liba/libaio/libaio1_0.3.112-13build1_amd64.deb
+  aarch64:
+    multiarch: aarch64-linux-gnu
+    pkg: libaio1_0.3.112-13build1_arm64.deb
+    sha256: "1bcb0d9c08aa35298741b1c68904844e9b71ebf64f15b3e05e6ec6f3fa01d93b"
+    url: https://ports.ubuntu.com/ubuntu-ports/pool/main/liba/libaio/libaio1_0.3.112-13build1_arm64.deb
+mysql_libaio_compat_dir: "/usr/lib/{{ mysql_libaio_compat[ansible_architecture].multiarch }}"
+mysql_libaio_compat_source: "{{ mysql_libaio_compat_dir }}/libaio.so.1t64"
+mysql_libaio_compat_link: "{{ mysql_libaio_compat_dir }}/libaio.so.1"
+mysql_libaio_compat_pkg: "{{ mysql_libaio_compat[ansible_architecture].pkg }}"
+mysql_libaio_compat_sha256: "{{ mysql_libaio_compat[ansible_architecture].sha256 }}"
+mysql_libaio_compat_url: "{{ mysql_libaio_compat[ansible_architecture].url }}"
 mysql_port: 3406
 mysql_bind_address: 0.0.0.0
 mysql_root_user: root
 mysql_admin_database: mysql
 mysql_buffer_pool_size: 3G
 
-mysql_home: /opt/infra/mysql
-mysql_deploy_dir: /opt/infra/mysql-8.0.46-linux-glibc2.28-aarch64
-mysql_config_dir: /opt/infra/mysql-config
-mysql_data_dir: /data00/mysql
-mysql_runtime_dir: /opt/infra/tmp/mysql
+mysql_home: "{{ base_deploy_dir }}/mysql"
+mysql_deploy_dir: "{{ base_deploy_dir }}/{{ mysql_pkg | regex_replace('\\.tar\\.xz$', '') }}"
+mysql_config_dir: "{{ base_deploy_dir }}/mysql-config"
+mysql_data_dir: "{{ data_dirs[0] }}/mysql"
+mysql_runtime_dir: "{{ base_tmp_dir | default(base_deploy_dir ~ '/tmp') }}/mysql"
+mysql_config_file: "{{ mysql_config_dir }}/my.cnf"
+mysql_secrets_file: "{{ mysql_config_dir }}/secrets.env"
+mysql_client_template: "{{ mysql_config_dir }}/mysql-client.cnf.template"
+mysql_client_file: "{{ mysql_config_dir }}/mysql-client.cnf"
+mysql_bootstrap_template: "{{ mysql_config_dir }}/bootstrap.sql.template"
+mysql_bootstrap_sql: "{{ mysql_config_dir }}/bootstrap.sql"
+mysql_connection_file: "{{ mysql_config_dir }}/connection.env"
+mysql_data_version_file: "{{ mysql_config_dir }}/data-version"
+mysql_initialized_file: "{{ mysql_config_dir }}/initialized"
+mysql_socket: "{{ mysql_runtime_dir }}/mysql.sock"
+mysql_pid_file: "{{ mysql_runtime_dir }}/mysqld.pid"
 mysql_unit: mysqld.service
